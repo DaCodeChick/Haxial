@@ -1291,3 +1291,48 @@ No Ghidra mutations (read-only validation batch).
 - 0x96/0x97/0xA9/0xAA (sbar arrows) counted in the 110 with PROBABLE
   confidence (doc 20 §12 attribution; no in-body load in this build) —
   per-slot confidence recorded in the JSON evidence strings.
+
+## S2 Batch V (V5 part 1) — Ghidra semantic quality audit (2026-11-28)
+
+**New document:** `27-s2-ghidra-semantic-quality-audit.md`.
+
+### Prototypes (11, all read-back verified)
+| Addr | Function | Change |
+|---|---|---|
+| 0x4444A0 | dibSamplePixel | arg order corrected (dib, x, y); typed hapBitmapObj* |
+| 0x4291B0 | nineSliceStretchH | 8-param typed (surface/hlineX0/dstY0/hlineX1/srcDib/srcX/srcY0/rowCount) |
+| 0x4292B0 | nineSliceStretchV | generic int* regression fixed; 8-param typed mirror |
+| 0x40BFA0 | windowCtor | **inferred LPDROPTARGET/IDropTarget COM signature removed**; `void * (void * outerObj, void * initBuf, void * arg3, undefined4 arg4, void * arg5)` |
+| 0x40C270 | nodeDestroy | `void (int * node)` |
+| 0x408720 | nodeListPopDispose | `void (int * head)` |
+| 0x40C5C0 | nodeNotify | `void (int * node, int msg)` |
+| 0x42CD70 | miscPartStateFill | stateWord param identified (arg2); arg1/arg3 neutral |
+| 0x42C490 | tikbRender | arg3 = stateWord (code-verified pass-through) |
+| 0x437980 | tikbPaint | arg1 type int→int* + `widget` ([+0x36]/[+0x3C] reads in widgetBase) |
+| 0x40E570 | winChromePaint | auto-inferred HWND/HDC removed (call-site passes struct pointers); arg5 = winObj (PROBABLE) |
+
+### Structures
+hapBitmapObj field renames (read-back verified in re-decompile):
+f8→bpp (+8), f10→palCount (+0x10), f1c→palette (+0x1C). Descriptor identity
+= hapBitmapObj CONFIRMED via dibSamplePixel address math + bmpGetWH.
+
+### Data symbols
+- 0x46691C: DAT_0046691c → **styleCtx** (new)
+- 0x46698C g_appFont, 0x466991 gScaleNum, 0x466992 gScaleDen: confirmed
+  existing (no-ops)
+- **INCIDENT + RESTORE**: 0x466954/50 (g_appCurrent/g_appFallback) and
+  0x466964/68/6C/70 (gIkonSec/gIkonSecSize/gInkFSec/gInkFSize) were
+  momentarily overwritten with stale R0-A.2 names by the first pass; caught
+  via rename-response old-name field, all 6 restored + verified same session.
+  Root cause: MCP disassembly renders raw addresses (no symbol visibility),
+  so pre-rename probing was skipped. Protocol fix: always read old-name from
+  rename responses.
+
+### Comments (11)
+4 set (dibSamplePixel, nineSliceStretchH, nineSliceStretchV, windowCtor),
+7 appended with parameter mapping (nodeDestroy, nodeListPopDispose,
+nodeNotify, miscPartStateFill, tikbRender, tikbPaint, winChromePaint).
+
+### Parameter audit (V2.1–V3 functions, 16)
+7 changed & verified, 3 already correct, 6 deferred (reasons in doc 27 §5).
+Locals: deferred (nonblocking).

@@ -977,3 +977,26 @@ justification; no approval requests between routine sub-batches.
 - No Ghidra changes (read-only batch).
 - NEXT: V5 (Ghidra semantic quality audit — windowCtor prototype, per-arg
   typing backlog, parameter/local audit counts for V2.1-V3 renamed functions).
+
+## Batch V — V5 part 1: Ghidra semantic quality audit (2026-11-28) — COMPLETE
+
+- windowCtor inferred COM signature corrected (doc 27 §1)
+- dibSamplePixel full decode: (dib, x, y), desc = hapBitmapObj, bpp dispatch
+  table 0x45A160 (doc 27 §2); hapBitmapObj fields bpp/palCount/palette applied
+- nineSliceStretchH/V mechanism verified (column-source hline / row-source
+  vline stretchers); S1 names KEPT (line-primitive convention); V prototype
+  regression fixed (doc 27 §3)
+- styleCtx region consumer census (raw .text immediate scan; doc 27 §4):
+  styleCtx base named; +0xCC hits proven OUT of region (separate global);
+  6 established names incidentally overwritten then restored (verified)
+- Parameter audit 16 functions: 7 changed/verified, 3 correct, 6 deferred
+  (doc 27 §5)
+- 11 prototypes + 3 struct fields + 1 new symbol + 11 comments; all
+  read-back verified. Incident + protocol fix recorded (doc 27 §4/§6).
+- nineSliceStretchH re-decompile VERIFIED CLEAN (full body; both cursors in
+  lockstep; guard/sample/hline match). nineSliceStretchV + windowCtor
+  re-decompiles pending in decompiler queue (nonblocking — twins verified
+  by disassembly, prototypes read back).
+- Project SAVED (haxial.gpr, saved_files: 1) after V5 part-1 mutations.
+- NEXT: V5 part 2 (remaining deferred items: gOncePtr check, TSLC role
+  note, V6 prep) → V6 corpus/doc reconciliation → V7 (D7–D11) → final.
