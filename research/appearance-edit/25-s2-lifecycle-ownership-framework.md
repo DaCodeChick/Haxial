@@ -124,7 +124,7 @@ Two magic-tagged node types and two generic list utilities:
 | 0x408720 (doc dtor adjacency) | RESOLVED (nodeListPopDispose — generic, §3) |
 | 0x40C5C0 (notify) | RESOLVED (nodeNotify — §3) |
 | hapParse full decode (doc-model side) | OPEN — editor document model (resource tree) beyond the section map; nonblocking for S3 (file format side is complete, docs 04/20); deferred |
-| 26 g_appCurrent consumer-site matrix | SUPERSEDED — doc 24 §8 coverage (112 code-referenced indices, 107/142 verified) covers the consumer identities at higher precision |
+| 26 g_appCurrent consumer-site matrix | SUPERSEDED — doc 24 §8 coverage (115 code-referenced indices, 110/142 verified) covers the consumer identities at higher precision |
 | Blob B runtime layout / TSLC assembly | OPEN — TSLC assembly table 0x466DD4 role partial (Batch E); nonblocking, deferred |
 | styleCtx unfilled fields (+0x00..+0x33, +0x70, +0xBE..+0xC7) | OPEN — consumer-site semantics partial (styleCtx 204B structure exists, Batch E); nonblocking, deferred to V5 audit |
 | font data block 0x45B7E0 (backlog V2-FDB) | OPEN — font name pstrs + mixed runs; nonblocking, deferred |

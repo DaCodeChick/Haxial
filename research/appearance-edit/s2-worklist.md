@@ -881,8 +881,8 @@ justification; no approval requests between routine sub-batches.
 - **0x1B1-0x1B3 (doc 22 "433-435") DISPROVEN** (displacement + immediate byte
   searches negative; sole candidate false positive). Retractions: win chrome
   0x13/0x14/0x09/0x02 + KLBL/LABL 0x44 (object/pv fields, not part indices).
-- Final coverage: **112 code-referenced indices; 107/142 built-in populated
-  slots with verified consumer (75%); 35 unverified — all classified
+- Final coverage: **115 code-referenced indices; 110/142 built-in populated
+  slots with verified consumer (77%); 32 unverified — all classified
   nonblocking with per-group S3 justification (doc 24 §8.6)**; every S3-initial
   widget has ≥1 verified part + verified absent-part fallback.
 - Ghidra: 10 renames (tikbPaint, tikbRender, tikbPartResolve,
@@ -960,3 +960,20 @@ justification; no approval requests between routine sub-batches.
   hapParse doc-model, TSLC, gOncePtr, styleCtx fields, font data block
   (nonblocking); provider-vtable globals (dynamic-only blocker stands).
 - NEXT: V4 (screenshot and behavioral validation).
+
+## Batch V — V4 screenshot & behavioral validation (2026-11-27) — COMPLETE
+
+- doc 26 validation matrix (16 claims: CONFIRMED / consistent / preserved):
+  TIKB 12-part visual match + 0x31-0x33 dead-slot upgrade; PRGS 50/100 fill
+  visual confirmation; MBAR fill fallback + %MNU item types + text
+  ellipsis/wrap; LIST striping; sbar arrows visible; BPMN bitmap buttons;
+  0x01 absence consistent; 9-slice (doc 10) consistent; live re-skinning
+  consistent.
+- SLDR anomaly: built-in 50% thumbs consistent with either term — PRESERVED
+  as runtime-unverified (no new data; owner directive stands).
+- part_sets.py reconciliation: miscPartStateFill 0x86-0x88 added to code_ref
+  (V2.1-rem discovery, tool entry missed); FINAL: 115 code-referenced,
+  110/142 verified (77%), 32 unverified; all doc numbers updated consistently.
+- No Ghidra changes (read-only batch).
+- NEXT: V5 (Ghidra semantic quality audit — windowCtor prototype, per-arg
+  typing backlog, parameter/local audit counts for V2.1-V3 renamed functions).

@@ -125,6 +125,9 @@ def main():
         # listRowStripFill (0x429D70 — V2.1-rem: 9-slice strip fill; flag bits: !b0&&!b2->0x55, b0->0x56, b2->0x57)
         0x55: "listRowStripFill (row strip, state clear; [app+0x55*4+0x40])",
         0x56: "listRowStripFill (row strip, state bit0)", 0x57: "listRowStripFill (row strip, state bit2)",
+        # miscPartStateFill (0x42CD70 — V2.1-rem: state word selector; bit 0x02 -> 0x88, (0x01|0x08) -> 0x87, else 0x86)
+        0x86: "miscPartStateFill (state clear; consumers textPartWidgetPaint + editorCellPaint)",
+        0x87: "miscPartStateFill (state 0x01|0x08)", 0x88: "miscPartStateFill (state 0x02)",
         # MBAR (mbarDrawTitleItem 0x42AC00 + mbarTitleBackground 0x42AB30 — V2.1-rem)
         0x101: "mbarDrawTitleItem (title bg, state0)", 0x102: "mbarDrawTitleItem (title bg, state1)",
         0x105: "mbarDrawTitleItem (content tile, state0)", 0x106: "mbarDrawTitleItem (content tile, state1)",

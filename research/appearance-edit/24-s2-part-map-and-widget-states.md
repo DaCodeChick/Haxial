@@ -330,9 +330,9 @@ count-subtraction; per-file sets for all 40 corpus files + built-in).
 | Union ∩ built-in | 124 |
 | Built-in-only slots | 18 (0x61-0x6C, 0xC1, 0xC2, 0xE0, 0x109-0x10B) |
 | Corpus-only slots | 18 (0x01, 0xB8, 0xBA-0xBC, 0xD2, 0xD7, 0xDC, 0xE1, 0xEB-0xF2, 0xFF) |
-| **Code-referenced indices (this doc)** | **112** |
-| Built-in populated WITH verified consumer | **107 (75%)** |
-| Built-in populated WITHOUT verified consumer | **35** (§8.6) |
+| **Code-referenced indices (this doc)** | **115** |
+| Built-in populated WITH verified consumer | **110 (77%)** |
+| Built-in populated WITHOUT verified consumer | **32** (§8.6) |
 | Referenced but unpopulated (built-in) | 5: 0x01, 0xB8, 0xFF, 0x101, 0x102 |
 | Referenced but unpopulated (corpus union) | 4: 0x101, 0x102, 0xFF, 0x100→populated |
 
@@ -340,7 +340,7 @@ The 512-slot runtime directory (doc 14/20) and the 175-entry editor traversal
 (doc 22) remain distinct mechanisms; neither is a property of the on-disk
 format, which stores only the populated partOff entries (v2) / part blobs (v1).
 
-### 8.6 The 35 unverified built-in slots (nonblocking classification)
+### 8.6 The 32 unverified built-in slots (nonblocking classification)
 
 Per-file exact sets in `data/parts/part_sets.json`. Grouped with S3
 justification (S3 initial scope = widget rendering for the editor UI; no
@@ -350,19 +350,32 @@ evidence-based name is assigned to any of these):
 |---|---|---|---|
 | 0x41, 0x45 | 2 | No code reference (displacement + immediate searches negative) | Nonblocking — no known consumer; fall back to unstyled |
 | 0x61-0x6C | 12 | Builtin-only 16×16 row; no code reference; TIKB/BUTN selectors use 0x29-0x3F/0x09-0x17 | Nonblocking — reserved/unused in this build |
-| 0x96, 0x97, 0x99, 0x9A, 0xAC, 0xAD | 6 | In sbar range; no body-level load found (labelMarkerDraw gaps); byte searches negative | Nonblocking — sbar core geometry verified (doc 20 §12); arrows/state variants render as fill fallback |
+| 0x99, 0x9A | 2 | In sbar range; no body-level load found (labelMarkerDraw gaps); byte searches negative | Nonblocking — sbar state variants; arrows visible in screenshots, core geometry verified (doc 20 §12) |
+| 0xAC, 0xAD | 2 | In sbar range; no code reference found | Nonblocking — sbar state variants |
 | 0xBD-0xBF | 3 | Adjacent to verified cell markers 0xAF-0xB4; no code reference found | Nonblocking — cell marker variants |
 | 0xC1, 0xC2 | 2 | Adjacent to verified 0xC0 (bmpSetCellState); no code reference found | Nonblocking — cell state marks |
 | 0xCC, 0xCD, 0xE3, 0xE4, 0xE8, 0xE9 | 6 | In window-content range (0xCF-0xE0 verified); no code reference found | Nonblocking — window content variants |
 | 0xF7, 0xFB | 2 | No code reference found | Nonblocking |
 | 0x107 | 1 | In mbar tile group (0x105/0x106 verified, 0x101/0x102/0xFF/0x100 referenced) | Nonblocking — mbar tile variant; mbar bg path has fill fallback (mbarTitleBackground fills when part absent) |
 
-**G-4 status:** PARTIAL (owner directive) — 107/142 built-in slots
-code-verified; all remaining 35 classified nonblocking with evidence above.
+Note: 0x96/0x97/0xA9/0xAA (sbar arrows) are in the 115 code-referenced set with
+PROBABLE confidence (doc 20 §12 attribution; no in-body load found in this
+build) — counted in the 110 verified, confidence recorded per-slot in
+data/parts/part_sets.json. **G-4 status:** PARTIAL (owner directive) —
+110/142 built-in slots code-verified (77%); all remaining 32 classified
+nonblocking with evidence above.
 No S3-initial widget has its primary part unverified: every widget class with
 a verified consumer (SLDR, PRGS, SEPR, BOX!, BUTN, IKBT, TIKB, KOLR, BPMN,
 scrollbar, MBAR, window, list, label) has ≥1 code-verified part, and all
 fallbacks (absent-part → colour fill) are code-verified (doc 22 G-7).
+
+**V4 note (TIKB reachability):** of the 18 TIKB parts (0x29-0x3F, counted in
+the 107 verified), only 12 are reachable in this build: the state mask 0x3B
+excludes bit 0x10, so jump-table group 0x31-0x33 (bit 0x10) is **unreachable**
+(dead slots — populated in the built-in, no reachable consumer). `tickbuttons.png`
+visually confirms exactly 12 rendered tick parts (4 groups × 3 states:
+square/circle × normal/disabled × empty/filled/dash). Bit-to-style mapping
+remains unverified (labels withheld). See doc 26.
 
 ### 8.7 Ghidra changes (V2.1-rem)
 

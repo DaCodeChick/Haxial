@@ -1174,8 +1174,9 @@ confidence).
 ### Findings
 - **No data-driven part index storage exists**: all V2.1-rem candidate families
   use constant partOff indices (selector/state-dispatch where applicable).
-- **New verified indices: 54** → total **112 code-referenced**; built-in
-  populated+verified **107/142 (75%)**; unverified **35** (doc 24 §8.6,
+- **New verified indices: 54** → total **115 code-referenced** (final, incl.
+  miscPartStateFill 0x86-0x88 reconciled in V4); built-in populated+verified
+  **110/142 (77%)**; unverified **32** (doc 24 §8.6,
   nonblocking per-group); referenced-unpopulated **5** (0x01, 0xB8, 0xFF,
   0x101, 0x102).
 - labelMarkerDraw (0x41E8A0): `[EBP-0x20]` = `[styleCtx+0x38]` = g_appCurrent —
@@ -1190,8 +1191,8 @@ confidence).
 
 ### Verification
 - get_function_info read-back for all 10 renames + 2 prototypes.
-- part_sets.py run: 40 files, 38 with C, union 142, 112 code-referenced,
-  107/142 verified (JSON persisted).
+- part_sets.py run: 40 files, 38 with C, union 142, 115 code-referenced,
+  110/142 verified (JSON persisted).
 - TIKB jump table read from PE (.rdata 0x457858, 29 dwords) and cross-checked
   against the 18 target addresses in the disassembly.
 
@@ -1261,3 +1262,32 @@ one per rename (mechanism, magics, caller census, confidence).
   doc-model, TSLC assembly, styleCtx unfilled fields, font data block).
 - windowCtor auto-signature (LPDROPTARGET/IDropTarget) = Ghidra COM artifact —
   V5 audit item; not corrected this batch (body not fully read).
+
+## S2 Batch V (V4) — screenshot & behavioral validation + coverage reconciliation (2026-11-27)
+
+**New document:** `26-s2-screenshot-behavioral-validation.md` (validation matrix).
+No Ghidra mutations (read-only validation batch).
+
+### Validation highlights (doc 26 §1)
+- TIKB: `tickbuttons.png` confirms exactly 12 rendered tick parts = 4
+  reachable groups × 3 states (square/circle × normal/disabled ×
+  empty/filled/dash); **0x31-0x33 = dead slots** (state mask 0x3B excludes
+  bit 0x10 → unreachable in this build).
+- PRGS: `misc.png` "50" + ~50% red fill = visual confirmation of the
+  float64BE progress/max fill model.
+- SLDR: `sliders.png` all thumbs at 50% — consistent with EITHER render
+  term; anomaly **PRESERVED as runtime-unverified** (owner directive).
+- MBAR: flat fill tabs = 0x101/0x102 empty-in-built-in fill fallback
+  confirmed; %MNU all six item types visible (menu.png/popupmenu.png);
+  text ellipsis + 2-line wrap visible (fontFitWidth path).
+- LIST/sbar/BPMN/0x01-absence all consistent (misc.png).
+
+### Coverage reconciliation (part_sets.py correction)
+- miscPartStateFill 0x86/0x87/0x88 were discovered in V2.1-rem but never
+  entered into the tool's code_ref table — added during V4; final exact
+  sets: **115 code-referenced, 110/142 verified (77%), 32 unverified**
+  (data/parts/part_sets.json regenerated; docs 22/24/25/overview/worklist
+  numbers updated consistently).
+- 0x96/0x97/0xA9/0xAA (sbar arrows) counted in the 110 with PROBABLE
+  confidence (doc 20 §12 attribution; no in-body load in this build) —
+  per-slot confidence recorded in the JSON evidence strings.

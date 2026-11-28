@@ -362,8 +362,8 @@ in the built-in) + 0x105/0x106 (state-dependent content tiles) — the "base + o
 structure of the original description is correct, the 433-435 (0x1B1-0x1B3) indices are
 **DISPROVEN** (no code reference: displacement 0x704/0x708/0x70C and immediate-form byte
 searches negative; doc 24 §8.4), and 261-263 = 0x105/0x106 CONFIRMED + 0x107 unverified.
-The full part-index → widget/state map is now doc 24 (V2.1-rem, 112 code-referenced
-indices, 107/142 built-in slots with verified consumer)
+The full part-index → widget/state map is now doc 24 (V2.1-rem/V4, 115 code-referenced
+indices, 110/142 built-in slots with verified consumer)
 across SLDR/scrollbar/MBAR/KOLR/BPMN/window-content; the built-in + corpus canonical
 set is 142 slots, not 175).
 
@@ -550,7 +550,7 @@ is fully documented, so the remaining preview-builder details do not block S3.
 | G-1 | modeWord full semantics for 16/25/32bpp alpha thunks | **resolved (S3 scope) — §9.5**: modeWord = (transIdx<<24)\|1, opaque pass-through to GDI wrappers at all dispatch targets; dedicated thunks only for dispatch indices 0/1/3/7/15/23/31; contract = palette surface + transIdx + alpha conventions; GDI internals = explicit nonblocking boundary |
 | G-2 | partToSkinDib: output DIB layout, role of a2, pixel-copy details | **role CONFIRMED, deferred (nonblocking) — §9.5**: a2 = appearance descriptor; editor preview path (arg1 = hapBitmapObj via bmpGetWH); runtime path fully documented; 0x442050/0x426C90 internals left FUN_* (no speculative names) |
 | G-3 | 25bpp pixel layout (blit-only mode; no sampler) | **resolved — §9.5**: 25bpp is a DIB surface mode, not a part-header mode; part bpp restricted to {1,2,4,8} (code-enforced + corpus 4243 parts); 25bpp = generic blit-only dispatch fallthrough |
-| G-4 | 175-entry part table: index → widget/state identity | **PARTIAL (owner directive, V2.1-rem FINAL)** — doc 24 §8: 112 code-referenced indices; 107/142 built-in populated slots have a code-verified consumer (75%); exact machine-readable sets in `data/parts/part_sets.json` (no count-subtraction); 35 unverified slots classified nonblocking with per-group evidence (doc 24 §8.6); 5 referenced-but-unpopulated (0x01, 0xB8, 0xFF, 0x101, 0x102); 0x1B1-0x1B3 disproven; TIKB 18-state jump table decoded (doc 24 §8.2). Every S3-initial widget has ≥1 verified part + verified absent-part fallback. |
+| G-4 | 175-entry part table: index → widget/state identity | **PARTIAL (owner directive, V2.1-rem FINAL + V4 reconciliation)** — doc 24 §8: 115 code-referenced indices; 110/142 built-in populated slots have a code-verified consumer (77%); exact machine-readable sets in `data/parts/part_sets.json` (no count-subtraction); 32 unverified slots classified nonblocking with per-group evidence (doc 24 §8.6); 5 referenced-but-unpopulated (0x01, 0xB8, 0xFF, 0x101, 0x102); 0x1B1-0x1B3 disproven; TIKB 18-state jump table decoded (doc 24 §8.2). Every S3-initial widget has ≥1 verified part + verified absent-part fallback. |
 | G-5 | 0x42CED0 (third partDraw/partDrawV caller) identity | **resolved → doc 24**: 0x42CED0 = SEPR (separator) part renderer, renamed `seprRender`; sole caller = SEPR class paint slot (0x436100). |
 | G-6 | 0x426E00 (mbar title text overlay) internals | **resolved — §9.5**: 0x426E00 = `bmpInkBlit`, the s2-font text renderer (fontCtxWidth + fontCharWidth + fontRecAscent + inkBlitCore); generic, not title-specific |
 | G-7 | partRecord32 remaining fields (+0x04..+0x08, +0x11..+0x1F) — finish decoding 0x406BD0 | **resolved — §9.5**: full 32B layout code-CONFIRMED; partRecord32 struct replaced + partRecordBuild prototype set (read-back verified); tiled flag + ext flag + bpp restriction code-verified |
