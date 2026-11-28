@@ -1194,3 +1194,41 @@ confidence).
   107/142 verified (JSON persisted).
 - TIKB jump table read from PE (.rdata 0x457858, 29 dwords) and cross-checked
   against the 18 target addresses in the disassembly.
+
+## S2 Batch V (V2.2) — C-blob residual closure (2026-11-27; doc 22 §9.5)
+
+### Structures (1 replaced; read-back verified)
+- **partRecord32** — Batch G "32B partial" **replaced** with the full code-verified
+  layout (20 components, 32B): field0Raw+0, palettePtr+4, tiledFlag+8,
+  capL/T/R/B+9..C, field2Raw+D, extMode+0x11, insets LTRB+0x12..15,
+  gradA24+0x18, gradB24+0x1C (ext-only fields) — from partRecordBuild (0x406BD0)
+  full-body decode (G-7 closed).
+
+### Prototypes (1; read-back verified)
+- `undefined4 partRecordBuild(char *srcPart, uint srcSize, partRecord32 *outRec)`
+  @0x406BD0 (snapshot: previous auto prototype, no named params lost).
+
+### Function comments (3)
+- partRecordBuild (on-disk part blob layout; bpp ∈ {1,2,4,8} enforced via jump
+  table 0x453854 → error 0x1000A; tiled flag bit0 → record+8; ext flag 0x10;
+  stride table; returns hapBitmapObj*).
+- partToSkinDib (editor preview DIB builder; a2 = appearance descriptor;
+  0x442050/0x426C90 internals deferred, nonblocking).
+- bmpInkBlit (s2-font text renderer: fontCtxWidth + fontCharWidth + fontRecAscent
+  + inkBlitCore; corrects "title overlay" assumption — G-6 closed).
+
+### Findings (G-1..G-8 status)
+- G-1 resolved (S3 scope): modeWord = (transIdx<<24)|1, opaque pass-through to
+  GDI wrappers; dedicated blit thunks only for dispatch indices 0/1/3/7/15/23/31;
+  25bpp = generic blit-only fallthrough.
+- G-2 role CONFIRMED / deferred (nonblocking): editor preview path; a1 =
+  hapBitmapObj (bmpGetWH 0x4258D0 — 12 callers).
+- G-3 resolved: 25bpp = DIB surface mode; part pixel modes = {1,2,4,8}bpp only
+  (code + corpus 4243 parts).
+- G-6 resolved: bmpInkBlit = font text renderer.
+- G-7 resolved: partRecord32 complete.
+- G-8 resolved (dead/legacy): flags 0x02/0x04/0x08 — zero corpus occurrences
+  (flags ∈ {0x00, 0x01, 0x11}); corpus also: bpp dist {1:913, 2:972, 4:684,
+  8:1674}; ext parts 18 (mode 1=H ×2, 2=V ×16).
+- Not renamed (deliberate): 0x442050, 0x426C90 (insufficient evidence — no
+  speculative names).

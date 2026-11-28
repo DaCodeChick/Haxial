@@ -476,18 +476,85 @@ dual-use documented instead). No GDT/archive types touched.
 
 ---
 
+## 9.5 V2.2 C-blob residual closure (2026-11-27)
+
+All G items except G-4 (PARTIAL, doc 24 §8) are now closed or classified:
+
+**G-7 (partRecord32) — RESOLVED, code-CONFIRMED.** Full 32B runtime record layout
+from `partRecordBuild` (0x406BD0, 185 lines, complete body read):
+```
++0x00 u32 field0Raw  (part header field0 fill colour; raw BE bytes)
++0x04 u32 palettePtr (palette dword at transIdx (src+7), else 0)
++0x08 u8  tiledFlag  (flags & 1)          <- code-VERIFIES the tiled flag as a record field
++0x09 u8  capL       +0x0A capT  +0x0B capR  +0x0C capB  (9-slice caps, header +0x0C..+0x0F)
++0x0D u32 field2Raw  (margins; raw BE bytes)
++0x11 u8  extMode    (1=H grad, 2=V grad)  [ext only]
++0x12..+0x15 u8x4    content insets {L,T,R,B} (ext+8..+0xB)  [ext only]
++0x18 u32 gradA24    (B,G,R; mode byte zeroed)  [ext only]
++0x1C u32 gradB24    (B,G,R; pad byte zeroed)   [ext only]
+```
+Ghidra: `partRecord32` structure **replaced** with this layout (20 components, 32B,
+read-back verified) + `partRecordBuild` prototype
+`undefined4 partRecordBuild(char *srcPart, uint srcSize, partRecord32 *outRec)`
+(read-back verified). On-disk part blob layout (header + palette + pixels) and the
+**bpp mode restriction src+5 ∈ {1,2,4,8}** (modes 3/5/6/7 jump to error 0x1000A via
+jump table 0x453854) are code-CONFIRMED; corpus confirms (4243 parts: bpp dist
+{1:913, 2:972, 4:684, 8:1674}; flags dist {0x00:1993, 0x01:2232, 0x11:18}).
+
+**G-3 (25bpp) — RESOLVED.** 25bpp is NOT a part-header pixel mode: the part header
+bpp byte admits {1,2,4,8} only (code-enforced + corpus). 25bpp is a **DIB surface
+mode** (blit layer). Blit dispatch (tables 0x457548 plain / 0x4575CC alpha, 32
+entries): dedicated thunks exist only for dispatch indices 0/1/3/7/15/23/31;
+all other bpp values (incl. 25) fall through the **generic blit-only thunk** —
+codifies the Batch G "25bpp blit-only" finding. Rust decoder scope: 1/2/4/8bpp
+palette pixels only.
+
+**G-8 (flags 0x02/0x04/0x08) — RESOLVED (dead/legacy in this build).** Corpus: zero
+occurrences across all 4243 parts (flags ∈ {0x00, 0x01, 0x11} only; 0x11 = tiled+ext).
+Code reads the full flag byte but no path selects on 0x02/0x04/0x08 with observable
+effect in the part pipeline. S3: decoder handles 0x00/0x01/0x10/0x11; other values
+may be rejected or ignored.
+
+**G-1 (modeWord) — RESOLVED (S3 scope).** modeWord (7th arg of bmpBlitAlpha) =
+`(transIdx << 24) | 1` at all part call sites. The dispatcher (0x427FD0,
+`JMP [bpp*4 + 0x4575CC]`) passes it **unmodified** to the GDI wrapper thunks
+(0x4508C0..0x4511A0) at every dispatch target — opaque at the dispatcher level;
+bit0/transIdx consumption is GDI-wapper plumbing (backend-specific). 1bpp path uses
+the shared software row blitter blitRow1bpp (0x450450). Backend-independent contract
+established: decoded 1/2/4/8bpp palette surface + transIdx transparency + alpha
+conventions (hlineAlpha/vlineAlpha + per-pixel, Batch G). GDI wrapper internals
+recorded as an explicit nonblocking boundary.
+
+**G-6 (bmpInkBlit 0x426E00) — RESOLVED.** Not a title-specific overlay: it is the
+**font text renderer** of the s2-font path — measures text via fontCtxWidth
+(0x445E90), advances via fontCharWidth (0x44E350) + fontRecAscent (0x44E5C0),
+blits glyphs via **inkBlitCore** (0x44DFE0). Args: (surface [magic check, err
+0x10019], text pstr, fontCtxObj*, color, ink index [must be nonzero]). Connects the
+Batch F font pipeline to part rendering (mbar titles, TIKB). Comment applied.
+
+**G-2 (partToSkinDib 0x406810) — role CONFIRMED, internals deferred (nonblocking).**
+Editor preview DIB builder: arg1 = hapBitmapObj (via bmpGetWH 0x4258D0 — 12 other
+callers; NOT a raw part header), arg2 = appearance descriptor (+0x4 palette search
+key, +0x8 enable flag), output = 32bpp DIB (bmpBlitToSurface 0x427D80). Helpers
+0x442050 (palette/lookup, role partial) and 0x426C90 (role partial) left FUN_* —
+insufficient evidence for naming (deliberate, no speculative names). Editor-only
+path: the runtime paint path (partDraw → nineSliceBlitC/blitDecodeTiled/partBlitAt)
+is fully documented, so the remaining preview-builder details do not block S3.
+
+---
+
 ## 10. Backlog (G series)
 
 | id | item | status |
 |---|---|---|
-| G-1 | modeWord full semantics for 16/25/32bpp alpha thunks (bit0 only proven at part call sites) | open |
-| G-2 | partToSkinDib: exact output DIB record layout, role of a2, pixel-copy details | open |
-| G-3 | 25bpp pixel layout (blit-only mode; no sampler) | open |
+| G-1 | modeWord full semantics for 16/25/32bpp alpha thunks | **resolved (S3 scope) — §9.5**: modeWord = (transIdx<<24)\|1, opaque pass-through to GDI wrappers at all dispatch targets; dedicated thunks only for dispatch indices 0/1/3/7/15/23/31; contract = palette surface + transIdx + alpha conventions; GDI internals = explicit nonblocking boundary |
+| G-2 | partToSkinDib: output DIB layout, role of a2, pixel-copy details | **role CONFIRMED, deferred (nonblocking) — §9.5**: a2 = appearance descriptor; editor preview path (arg1 = hapBitmapObj via bmpGetWH); runtime path fully documented; 0x442050/0x426C90 internals left FUN_* (no speculative names) |
+| G-3 | 25bpp pixel layout (blit-only mode; no sampler) | **resolved — §9.5**: 25bpp is a DIB surface mode, not a part-header mode; part bpp restricted to {1,2,4,8} (code-enforced + corpus 4243 parts); 25bpp = generic blit-only dispatch fallthrough |
 | G-4 | 175-entry part table: index → widget/state identity | **PARTIAL (owner directive, V2.1-rem FINAL)** — doc 24 §8: 112 code-referenced indices; 107/142 built-in populated slots have a code-verified consumer (75%); exact machine-readable sets in `data/parts/part_sets.json` (no count-subtraction); 35 unverified slots classified nonblocking with per-group evidence (doc 24 §8.6); 5 referenced-but-unpopulated (0x01, 0xB8, 0xFF, 0x101, 0x102); 0x1B1-0x1B3 disproven; TIKB 18-state jump table decoded (doc 24 §8.2). Every S3-initial widget has ≥1 verified part + verified absent-part fallback. |
 | G-5 | 0x42CED0 (third partDraw/partDrawV caller) identity | **resolved → doc 24**: 0x42CED0 = SEPR (separator) part renderer, renamed `seprRender`; sole caller = SEPR class paint slot (0x436100). |
-| G-6 | 0x426E00 (mbar title text overlay) internals | open |
-| G-7 | partRecord32 remaining fields (+0x04..+0x08, +0x11..+0x1F) — finish decoding 0x406BD0 | open |
-| G-8 | flags 0x02/0x04/0x08: dead vs legacy — needs a corpus part or second build to exercise | open |
+| G-6 | 0x426E00 (mbar title text overlay) internals | **resolved — §9.5**: 0x426E00 = `bmpInkBlit`, the s2-font text renderer (fontCtxWidth + fontCharWidth + fontRecAscent + inkBlitCore); generic, not title-specific |
+| G-7 | partRecord32 remaining fields (+0x04..+0x08, +0x11..+0x1F) — finish decoding 0x406BD0 | **resolved — §9.5**: full 32B layout code-CONFIRMED; partRecord32 struct replaced + partRecordBuild prototype set (read-back verified); tiled flag + ext flag + bpp restriction code-verified |
+| G-8 | flags 0x02/0x04/0x08: dead vs legacy — needs a corpus part or second build to exercise | **resolved (evidence-based) — §9.5**: zero occurrences across 4243 corpus parts (flags ∈ {0x00,0x01,0x11} only); dead/legacy in this build; S3 decoder handles 0x00/0x01/0x10/0x11 |
 | G-9 | partDraw local_78 → cBlobDecode: **APPLIED** ("Retyped 'local_78' to cBlobDecode in partDraw") and project saved. | resolved |
 
 ---

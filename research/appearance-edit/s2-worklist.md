@@ -896,3 +896,30 @@ justification; no approval requests between routine sub-batches.
 - NEXT: V2.2 (C-blob residual: G-1 field0 derivation, G-2 partRecord32 full
   field semantics, G-3 partDrawV 5th arg, G-6 0x426E00 text overlay,
   G-7 absent-part fill fallbacks inventory, G-8 palette/ink interaction).
+
+## Batch V — V2.2 C-blob residual closure (2026-11-27) — COMPLETE
+
+- G-7 RESOLVED: partRecord32 full 32B layout code-CONFIRMED (partRecordBuild
+  full body); struct replaced in Ghidra (read-back verified) + prototype set.
+  On-disk part blob layout confirmed: header (20B / 32B with ext) +
+  (palCount+1)*4B palette + stride*h pixels; **bpp ∈ {1,2,4,8} enforced**
+  (modes 3/5/6/7 → error 0x1000A via jump table 0x453854).
+- G-3 RESOLVED: 25bpp = DIB surface mode (generic blit-only dispatch
+  fallthrough), not a part-header mode; Rust decoder scope = 1/2/4/8bpp.
+- G-1 RESOLVED (S3 scope): modeWord = (transIdx<<24)|1, opaque pass-through to
+  GDI blit wrappers; dedicated alpha thunks only for dispatch indices
+  0/1/3/7/15/23/31; backend-independent contract = palette surface + transIdx
+  + alpha conventions; GDI internals = explicit nonblocking boundary.
+- G-6 RESOLVED: bmpInkBlit (0x426E00) = s2-font text renderer (fontCtxWidth +
+  fontCharWidth + fontRecAscent + inkBlitCore) — connects Batch F font pipeline
+  to part rendering (mbar titles, TIKB).
+- G-8 RESOLVED (dead/legacy): flags 0x02/0x04/0x08 zero occurrences in corpus
+  (4243 parts; flags ∈ {0x00, 0x01, 0x11}); S3 decoder handles 0x00/0x01/0x10/0x11.
+- G-2 role CONFIRMED, deferred (nonblocking): partToSkinDib = editor preview DIB
+  builder (a1 = hapBitmapObj via bmpGetWH; a2 = appearance descriptor); runtime
+  paint path fully documented; 0x442050/0x426C90 left FUN_* (no speculative
+  names).
+- Ghidra: 1 struct replaced + 1 prototype + 3 comments (all read-back verified).
+- NEXT: V2.3 (rendering arithmetic verification: SLDR thumb/fill formulas,
+  9-slice stretch arithmetic, partBlitRepeat tiling arithmetic — code re-derivation
+  + spot checks vs partRecord32/caps fields).
