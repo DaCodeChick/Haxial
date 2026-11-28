@@ -939,3 +939,24 @@ justification; no approval requests between routine sub-batches.
 - 0x4291B0/0x4292B0 left FUN_* (role PROBABLE, no speculative names — V5 audit).
 - doc 22 §9.6 written.
 - NEXT: V3 (lifecycle, ownership, and framework closure).
+
+## Batch V — V3 lifecycle, ownership, framework closure (2026-11-27) — COMPLETE
+
+- windowAlloc (0x408ED0): 6-caller census == 6 VWIN windows (CONFIRMED);
+  docCreate body-verified ("doku" FourCC + instance table 0x45F048 × 19).
+- docSlotDetach (0x401290): bounds-checked indexed child-slot detach.
+- nodeListPopDispose (0x408720): generic queue pop + magic 0x5655D881
+  dispose; 28 callers (parse/IO/dialogs — NOT doc-specific).
+- nodeDestroy (0x40C270) + nodeNotify (0x40C5C0): magic 0xF0168873-checked
+  notify dispatch; 22 lifecycle callers.
+- Ownership table + S3 framework closure notes (doc 25 §5/§9): single widget
+  engine (windows ⊂ widgets); appearance = swappable global (process-global
+  NOT a requirement for Rust — D7 input); part rendering contract
+  implementation-ready at structure level; two font paths; node plumbing =
+  original-internal.
+- E3 backlog triage: 6 resolved, 1 superseded, 5 open+nonblocking (doc 25 §6).
+- Ghidra: 5 renames + 5 comments (all read-back verified).
+- Boundaries (doc 25 §8): windowCtor prototype + per-arg typing (V5);
+  hapParse doc-model, TSLC, gOncePtr, styleCtx fields, font data block
+  (nonblocking); provider-vtable globals (dynamic-only blocker stands).
+- NEXT: V4 (screenshot and behavioral validation).

@@ -1232,3 +1232,32 @@ confidence).
   8:1674}; ext parts 18 (mode 1=H ×2, 2=V ×16).
 - Not renamed (deliberate): 0x442050, 0x426C90 (insufficient evidence — no
   speculative names).
+
+## S2 Batch V (V3) — lifecycle, ownership, framework closure (2026-11-27; doc 25)
+
+**New document:** `25-s2-lifecycle-ownership-framework.md` (V3 deliverable).
+
+### Renames (5; all previously anonymous; read-back verified)
+| addr | old | new | evidence | confidence |
+|---|---|---|---|---|
+| 0x408ED0 | FUN_00408ed0 | **windowAlloc** | exactly 6 callers = 6 VWIN windows (docCreate "doku" + table body-verified; prvw 0x401E30 + 4 more) | CONFIRMED |
+| 0x401290 | FUN_00401290 | **docSlotDetach** | bounds-checked indexed slot clear (+0x44 array ≤7, +0x5C bound) + cleanup; callers createDocument/hapLoadEntry | CONFIRMED mechanics |
+| 0x408720 | FUN_00408720 | **nodeListPopDispose** | pop head + dispose if magic 0x5655D881; 28 callers (parse/IO/dialogs) | CONFIRMED |
+| 0x40C270 | FUN_0040c270 | **nodeDestroy** | subtree destroy; callers menuDestroy/popupMenuClose/popup pair/window paths | CONFIRMED role |
+| 0x40C5C0 | FUN_0040c5c0 | **nodeNotify** | magic 0xF0168873 @node+8 check + handler fan-out; 22 lifecycle callers | CONFIRMED role |
+
+### Function comments (5)
+one per rename (mechanism, magics, caller census, confidence).
+
+### Findings
+- 6-window census CONFIRMED (windowAlloc callers == 6 VWIN payloads).
+- Node list model: two magic-tagged families (0x5655D881 queue node,
+  0xF0168873 notifiable node) + generic pop/notify/destroy utilities shared
+  by parse/IO and UI pipelines.
+- Ownership table (process-global appearance; windows ⊂ widgets; KNTR child
+  ownership; transient menus/queue nodes; caller-owned preview DIBs) — doc 25 §5.
+- E3 backlog triage: 6 items resolved (incl. today's 5 renames), 1 superseded
+  (g_appCurrent matrix → doc 24 §8), 5 open + nonblocking (gOncePtr, hapParse
+  doc-model, TSLC assembly, styleCtx unfilled fields, font data block).
+- windowCtor auto-signature (LPDROPTARGET/IDropTarget) = Ghidra COM artifact —
+  V5 audit item; not corrected this batch (body not fully read).
