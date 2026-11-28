@@ -1141,3 +1141,56 @@ caller class), FUN_0042d6d0 (4 groups 0xCF-0xE0 x 3 variants + caller chain
 - Rename read-back (list_functions): all 5 present with new names.
 - Caller mapping via get_callers cross-referenced with doc 18 §2 21-class paint
   table (each renamed fn has a sole caller = the class paint slot).
+
+## S2 Batch V (V2.1-rem) — data-driven index recovery + coverage reconciliation (2026-11-27; doc 24 §8)
+
+**Tool + data:** `tools/research/part_sets.py` → `data/parts/part_sets.json`
+(exact per-file partOff sets, 40 corpus files + built-in; no count-subtraction).
+
+### Renames (10; read-back verified via get_function_info)
+| addr | old | new | evidence | confidence |
+|---|---|---|---|---|
+| 0x437980 | FUN_00437980 | **tikbPaint** | TIKB class paint slot (class table doc 18 §2); sole callee tikbRender (call-graph verified) | CONFIRMED |
+| 0x42C490 | FUN_0042c490 | **tikbRender** | callees: tikbPartResolve + partBlitAt + bmpInkBlit; called by tikbPaint | CONFIRMED |
+| 0x42C380 | FUN_0042c380 | **tikbPartResolve** | state=[arg1]&0x3B → 29-entry jump table @0x457858 (.rdata, PE-verified) → 18 indices 0x29-0x3F, default 0x29; partPtr via g_appCurrent+partOff+fallback | CONFIRMED |
+| 0x429D70 | FUN_00429d70 | **listRowStripFill** | state bit2→0x57, bit0→0x56, else→0x55; `[g_app+idx*4+0x40]`+bswap+fallback; nineSliceBlitC; caller list view 0x448200 | CONFIRMED |
+| 0x42CD70 | FUN_0042cd70 | **miscPartStateFill** | state=[arg2]: bit2→0x88, (1\|8)→0x87, else 0x86; callers textPartWidgetPaint (0x4218E0) + editorCellPaint (0x44D160) | CONFIRMED mechanics |
+| 0x40E570 | FUN_0040e570 | **winChromePaint** | pv border bytes +0x8B..+0x91 (NOT part idx — correction); content via winContentParts; caller winPrePaint | CONFIRMED |
+| 0x40EA50 | FUN_0040ea50 | **winPrePaint** | dispatcher → winChromePaint + 0x40E450/0x40E4D0 | CONFIRMED |
+| 0x42D6D0 | FUN_0042d6d0 | **winContentParts** | parts 0xCF-0xE0 (4 groups × 3 states); g_appCurrent partOff+fallback | CONFIRMED |
+| 0x44D160 | FUN_0044d160 | **editorCellPaint** | record magic 0x80A2BD05; 0x4459E0 lookup; miscPartStateFill (0x86-0x88) | CONFIRMED |
+| 0x4218E0 | FUN_004218e0 | **textPartWidgetPaint** | fontTextDraw + miscPartStateFill composite | CONFIRMED |
+
+### Prototypes (2; read-back verified)
+- `undefined4 tikbPartResolve(int *stateWord)` @0x42C380
+- `void listRowStripFill(undefined4 *surface, int *quad, int stateWord, int flag2, byte shiftFlag)` @0x429D70
+(snapshot: both were anonymous FUN_* — no parameter names lost; remaining 8
+functions' per-argument typing deferred to V5 audit backlog.)
+
+### Function comments (10)
+one per renamed function (mechanism, part indices, fallback pattern, evidence,
+confidence).
+
+### Findings
+- **No data-driven part index storage exists**: all V2.1-rem candidate families
+  use constant partOff indices (selector/state-dispatch where applicable).
+- **New verified indices: 54** → total **112 code-referenced**; built-in
+  populated+verified **107/142 (75%)**; unverified **35** (doc 24 §8.6,
+  nonblocking per-group); referenced-unpopulated **5** (0x01, 0xB8, 0xFF,
+  0x101, 0x102).
+- labelMarkerDraw (0x41E8A0): `[EBP-0x20]` = `[styleCtx+0x38]` = g_appCurrent —
+  20 part indices 0x92-0x95/0x9C-0xA1/0xA5-0xA8/0xAF-0xB4 base-verified
+  (initial V2.1-rem misread as list-object fields — CORRECTED).
+- **0x1B1-0x1B3 (doc 22 "433-435") DISPROVEN** (byte searches negative;
+  sole candidate 0x418F10 = false positive). 0xFF/0x100 (255/256) CONFIRMED
+  genuine in mbarTitleBackground (Batch G was right on those).
+- Corrections: win chrome "0x13/0x14/0x09/0x02" + KLBL/LABL "0x44" were object/
+  pv fields, not part indices (retracted).
+- G-4 → **PARTIAL (final)** per owner directive; G-5 remains resolved.
+
+### Verification
+- get_function_info read-back for all 10 renames + 2 prototypes.
+- part_sets.py run: 40 files, 38 with C, union 142, 112 code-referenced,
+  107/142 verified (JSON persisted).
+- TIKB jump table read from PE (.rdata 0x457858, 29 dwords) and cross-checked
+  against the 18 target addresses in the disassembly.

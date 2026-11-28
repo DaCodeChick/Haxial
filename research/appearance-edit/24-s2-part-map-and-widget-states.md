@@ -239,3 +239,148 @@ get_callers (doc 18 paint-table cross-reference).
 3. G-5 (doc 22) **resolved**: 0x42CED0 = SEPR part renderer.
 4. Built-in C section is the **canonical 142-slot set** (§1) — not an idiosyncratic
    subset.
+
+## 8. V2.1-rem: data-driven index recovery + coverage reconciliation
+
+**Owner directive (V2.1-rem):** class G-4 PARTIAL until implementation-critical
+mappings are investigated; no count-subtraction coverage; keep 512-slot runtime
+directory and editor traversal distinct; explain, don't discard, prior findings;
+distinguish verified consumer identity from verified state semantics.
+
+### 8.1 The "data-driven" families are constant indices (CONFIRMED)
+
+Every V2.1-rem candidate family was traced to its part pointer source. **No
+family uses a per-widget stored part index.** The apparent data-driven cases
+resolve as follows:
+
+| Family | Apparent mechanism | Actual mechanism (code-verified) |
+|---|---|---|
+| PRGS (prgsRender 0x42C610) | 5-word struct param | Constant partOff[95]/[96] loads: `[g_appCurrent+0x1BC]` / `[+0x1C0]` + bswap + base-add + fallback `[styleCtx+0x34]`. The 5-word param is the 32B partRecord32 (doc 22 §G-2) consumed by partDraw — not an index |
+| SEPR (seprRender 0x42CED0) | — | Constant: `w>h` → `[app+0x1A4]` (idx 0x59, vertical), else `[app+0x1A8]` (idx 0x5A, horizontal). Base-verified `[EBX=[0x466954]]` |
+| BOX! (boxRender 0x429E80) | — | Constant: state==2 → `[app+0x1B0]` (0x5C), else `[app+0x1AC]` (0x5B). Base-verified |
+| BUTN/composite (bmpStateIconDraw 0x42C270) | state selector | Internal selector: `state&0x20 ? {0x15,0x16,0x17} : {0x09,0x0A,0x0B}` (second bit selects within triple). Computed form: `LEA ECX,[state*4]; partOff=[g_app+ECX+0x40]` |
+| IKBT (bmpRowText 0x42B6C0) | state selector | Internal selector: bit0/bits → {0x21, 0x22, 0x23}; same computed form |
+| TIKB (tikbPartResolve 0x42C380) | state selector | 5-bit state word `[arg1] & 0x3B` → 29-entry jump table @0x457858 (.rdata) → 18 indices, default 0x29 (§8.2) |
+| listRowStripFill (0x429D70) | — | Constant by state: bit 0x02 → 0x57, bit 0x01 → 0x56, clear → 0x55; `[g_app+idx*4+0x40]` + bswap + fallback; nineSliceBlitC; optional quad shift `[styleCtx+0x92]` |
+| miscPartStateFill (0x42CD70) | state selector | `[arg2]` state word: bit 0x02 → 0x88, (0x01\|0x08) → 0x87, else 0x86; partPtr + fill internal. Consumers: textPartWidgetPaint (0x4218E0), editorCellPaint (0x44D160, magic 0x80A2BD05) |
+| labelMarkerDraw (0x41E8A0) | "object fields" (initial V2.1-rem misread, CORRECTED §8.4) | `[EBP-0x20]` = `[styleCtx+0x38]` = **g_appCurrent** (0x466954). Loads are partOff[0x92..0xB4]: 20 indices (§8.3) |
+| window chrome (winPrePaint 0x40EA50 → winChromePaint 0x40E570) | "pv fields" (initial misread, CORRECTED) | The 0x8B..0x91 loads are pv border bytes (doc 18) — NOT part indices; the part indices come from winContentParts (0x42D6D0): 0xCF-0xE0 (V2.1) |
+
+**PRGS payload (CONFIRMED):** prgsRender reads two float64BE values from the
+PRGS descriptor dwords; fill fraction = f(F1, F2) with sign correction via the
+float constant @0x467068. These are progress/max semantics, not part refs.
+
+### 8.2 TIKB state → part index (complete, PE-data verified)
+
+`state = [arg1] & 0x3B` (bits 0x01/0x02/0x04/0x08/0x20); jump table @0x457858
+(29 entries). Six groups × three variants:
+
+| state | part | state | part | state | part |
+|---|---|---|---|---|---|
+| 0x00 | 0x29 (default) | 0x10 | 0x31 | 0x20 | 0x39 |
+| 0x01 | 0x2A | 0x11 | 0x32 | 0x21 | 0x3A |
+| 0x02 | 0x2B | 0x12 | 0x33 | 0x22 | 0x3B |
+| 0x08 | 0x2D | 0x18 | 0x35 | 0x30 | 0x3D |
+| 0x09 | 0x2E | 0x19 | 0x36 | 0x31 | 0x3E |
+| 0x0A | 0x2F | 0x1A | 0x37 | 0x32 | 0x3F |
+
+All other masked states → 0x29. Semantic labels of the six groups
+(normal/hover/pressed × 6 tick styles) are **PROBABLE** (screenshot
+consistent) but not individually code-verified.
+
+### 8.3 labelMarkerDraw part set (base-verified, 20 indices)
+
+Via `[styleCtx+0x38]` = g_appCurrent: 0x92, 0x93, 0x94, 0x95 (hSbar family),
+0x9C-0xA1 (list/row family), 0xA5-0xA8 (vSbar family), 0xAF-0xB4 (cell marker
+family). Gaps 0x99/0x9A, 0xAC/0xAD are **not** loaded by this function and no
+other code reference exists (byte searches negative, §8.5). This extends the
+doc 20 §12 scrollbar verification (0x92-0x95/0xA5-0xA8 now CONFIRMED in-body;
+0x96/0x97/0xA9/0xAA remain PROBABLE — no body-level load found in this build).
+
+### 8.4 Corrections issued this sub-batch
+
+1. **labelMarkerDraw 146-180 retraction REVERTED**: the initial V2.1-rem draft
+   classified these as list-object fields. `[EBP-0x20] = [styleCtx+0x38] =
+   g_appCurrent` — they ARE partOff loads (§8.3). The list-view object (ESI in
+   FUN_00448200, fields +0x2C..+0xDC) is a different base register and its
+   displacements were correctly not part indices.
+2. **win chrome "0x13/0x14/0x09" and "0x02" retracted**: win570 loads are pv
+   border byte fields (+0x8B..+0x91, +0x64); winA50 +0x48 is an object field.
+   KLBL/LABL "+0x44" is an object field, not partOff[1].
+3. **0x1B1-0x1B3 (doc 22 "433-435") DISPROVEN**: no code reference. Byte
+   searches for displacement form 0x704/0x708/0x70C and immediate form
+   (B8-BF B1 01 00 00) return zero .text hits; the sole 0x704 .text candidate
+   (0x418F10) decodes as `MOV WORD [EDI+EAX], 0` — false positive. doc 22's
+   433-435 is a misread (255/256 were genuine: 0xFF/0x100, now CONFIRMED in
+   mbarTitleBackground; 261-263 were 0x105/0x106 CONFIRMED + 0x107 unverified).
+4. **0x55-0x57, 0x86-0x88 resolved** (new consumers listRowStripFill,
+   miscPartStateFill — §8.1).
+
+### 8.5 Coverage reconciliation (exact sets, machine-readable)
+
+Tool: `tools/research/part_sets.py` → `data/parts/part_sets.json` (never
+count-subtraction; per-file sets for all 40 corpus files + built-in).
+
+| Set | Size |
+|---|---|
+| Runtime directory capacity (partOff) | 512 |
+| Built-in populated slots | 142 |
+| Corpus files / with C section | 40 / 38 |
+| Corpus union | 142 (= built-in set size; sets **not** identical) |
+| Union ∩ built-in | 124 |
+| Built-in-only slots | 18 (0x61-0x6C, 0xC1, 0xC2, 0xE0, 0x109-0x10B) |
+| Corpus-only slots | 18 (0x01, 0xB8, 0xBA-0xBC, 0xD2, 0xD7, 0xDC, 0xE1, 0xEB-0xF2, 0xFF) |
+| **Code-referenced indices (this doc)** | **112** |
+| Built-in populated WITH verified consumer | **107 (75%)** |
+| Built-in populated WITHOUT verified consumer | **35** (§8.6) |
+| Referenced but unpopulated (built-in) | 5: 0x01, 0xB8, 0xFF, 0x101, 0x102 |
+| Referenced but unpopulated (corpus union) | 4: 0x101, 0x102, 0xFF, 0x100→populated |
+
+The 512-slot runtime directory (doc 14/20) and the 175-entry editor traversal
+(doc 22) remain distinct mechanisms; neither is a property of the on-disk
+format, which stores only the populated partOff entries (v2) / part blobs (v1).
+
+### 8.6 The 35 unverified built-in slots (nonblocking classification)
+
+Per-file exact sets in `data/parts/part_sets.json`. Grouped with S3
+justification (S3 initial scope = widget rendering for the editor UI; no
+evidence-based name is assigned to any of these):
+
+| Slots | Count | Evidence status | S3 classification |
+|---|---|---|---|
+| 0x41, 0x45 | 2 | No code reference (displacement + immediate searches negative) | Nonblocking — no known consumer; fall back to unstyled |
+| 0x61-0x6C | 12 | Builtin-only 16×16 row; no code reference; TIKB/BUTN selectors use 0x29-0x3F/0x09-0x17 | Nonblocking — reserved/unused in this build |
+| 0x96, 0x97, 0x99, 0x9A, 0xAC, 0xAD | 6 | In sbar range; no body-level load found (labelMarkerDraw gaps); byte searches negative | Nonblocking — sbar core geometry verified (doc 20 §12); arrows/state variants render as fill fallback |
+| 0xBD-0xBF | 3 | Adjacent to verified cell markers 0xAF-0xB4; no code reference found | Nonblocking — cell marker variants |
+| 0xC1, 0xC2 | 2 | Adjacent to verified 0xC0 (bmpSetCellState); no code reference found | Nonblocking — cell state marks |
+| 0xCC, 0xCD, 0xE3, 0xE4, 0xE8, 0xE9 | 6 | In window-content range (0xCF-0xE0 verified); no code reference found | Nonblocking — window content variants |
+| 0xF7, 0xFB | 2 | No code reference found | Nonblocking |
+| 0x107 | 1 | In mbar tile group (0x105/0x106 verified, 0x101/0x102/0xFF/0x100 referenced) | Nonblocking — mbar tile variant; mbar bg path has fill fallback (mbarTitleBackground fills when part absent) |
+
+**G-4 status:** PARTIAL (owner directive) — 107/142 built-in slots
+code-verified; all remaining 35 classified nonblocking with evidence above.
+No S3-initial widget has its primary part unverified: every widget class with
+a verified consumer (SLDR, PRGS, SEPR, BOX!, BUTN, IKBT, TIKB, KOLR, BPMN,
+scrollbar, MBAR, window, list, label) has ≥1 code-verified part, and all
+fallbacks (absent-part → colour fill) are code-verified (doc 22 G-7).
+
+### 8.7 Ghidra changes (V2.1-rem)
+
+Renames (10, read-back verified):
+- 0x437980 → **tikbPaint** (TIKB class paint slot)
+- 0x42C490 → **tikbRender** (TIKB renderer; calls tikbPartResolve + partBlitAt)
+- 0x42C380 → **tikbPartResolve** (TIKB state→partPtr; jump table 0x457858)
+- 0x429D70 → **listRowStripFill** (list row strip; parts 0x55-0x57)
+- 0x42CD70 → **miscPartStateFill** (parts 0x86-0x88)
+- 0x40E570 → **winChromePaint**; 0x40EA50 → **winPrePaint**
+- 0x42D6D0 → **winContentParts** (parts 0xCF-0xE0)
+- 0x44D160 → **editorCellPaint** (magic 0x80A2BD05); 0x4218E0 → **textPartWidgetPaint**
+
+Comments (10): one per renamed function (mechanism, indices, evidence,
+confidence). Prototypes (2, read-back verified):
+`undefined4 tikbPartResolve(int *stateWord)`;
+`void listRowStripFill(undefined4 *surface, int *quad, int stateWord, int flag2, byte shiftFlag)`.
+
+Parameter audits for the other 8 renamed functions: function-level semantics
+CONFIRMED via call-graph + body inspection; per-argument typing deferred to the
+V5 Ghidra audit backlog (no parameter names lost — all were anonymous FUN_*).

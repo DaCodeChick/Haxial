@@ -851,3 +851,48 @@ to enumerate literals — we list strings and diff ourselves.
   field recovery = backlog V2.1-rem (doc 24 §5, 5 items).
 - Correction: sldrRender 0x6E/0x6F are part RECORDS (not colour entries).
 - NEXT: V2.2 (C-blob residual G-1..G-3, G-6..G-8) + V2.1-rem backlog.
+
+## Batch V — V2.1-rem data-driven index recovery + coverage reconciliation (2026-11-27) — COMPLETE
+
+Owner directive (V2.1-rem): G-4 stays PARTIAL until implementation-critical
+mappings investigated; no count-subtraction coverage; 512-slot runtime directory
+vs editor traversal kept distinct; explain, don't discard, prior findings;
+distinguish verified consumer identity from verified state semantics; no
+speculative naming of populated slots; nonblocking only with explicit S3
+justification; no approval requests between routine sub-batches.
+
+### Done (all read-back verified)
+- `tools/research/part_sets.py` + `data/parts/part_sets.json`: exact per-file
+  partOff sets (40 corpus files, 38 with C + built-in); union 142, intersection
+  124, built-in-only 18, corpus-only 18; 5 referenced-unpopulated (built-in).
+- All V2.1-rem candidate families traced to part-pointer source:
+  **no data-driven part index storage exists** — PRGS/SEPR/BOX!/BUTN/IKBT/TIKB/
+  list/label/mbar/window all use constant partOff indices (state selectors where
+  applicable). PRGS "5-word struct" = partRecord32 (doc 22 G-2), not an index.
+- TIKB state→part jump table @0x457858 decoded from PE data: 18 indices
+  0x29-0x3F, default 0x29, 6 groups × 3 variants (doc 24 §8.2).
+- labelMarkerDraw base-verified via [styleCtx+0x38]=g_appCurrent: 20 indices
+  (0x92-0x95, 0x9C-0xA1, 0xA5-0xA8, 0xAF-0xB4) — initial V2.1-rem misread
+  (list-object fields) CORRECTED and documented (doc 24 §8.4).
+- New consumers: listRowStripFill (0x55-0x57), miscPartStateFill (0x86-0x88;
+  callers textPartWidgetPaint + editorCellPaint, magic 0x80A2BD05),
+  winContentParts/winChromePaint/winPrePaint (0xCF-0xE0 confirmed),
+  mbarTitleBackground (0xFF/0x100 CONFIRMED — Batch G correct on 255/256).
+- **0x1B1-0x1B3 (doc 22 "433-435") DISPROVEN** (displacement + immediate byte
+  searches negative; sole candidate false positive). Retractions: win chrome
+  0x13/0x14/0x09/0x02 + KLBL/LABL 0x44 (object/pv fields, not part indices).
+- Final coverage: **112 code-referenced indices; 107/142 built-in populated
+  slots with verified consumer (75%); 35 unverified — all classified
+  nonblocking with per-group S3 justification (doc 24 §8.6)**; every S3-initial
+  widget has ≥1 verified part + verified absent-part fallback.
+- Ghidra: 10 renames (tikbPaint, tikbRender, tikbPartResolve,
+  listRowStripFill, miscPartStateFill, winChromePaint, winPrePaint,
+  winContentParts, editorCellPaint, textPartWidgetPaint) + 10 comments + 2
+  prototypes — all read-back verified.
+- Docs: doc 24 §8 (main deliverable), doc 22 G-4 status + mbar corrections,
+  symbol ledger V2.1-rem section.
+
+### G-4 status: PARTIAL (final, owner directive) — see doc 24 §8.6.
+- NEXT: V2.2 (C-blob residual: G-1 field0 derivation, G-2 partRecord32 full
+  field semantics, G-3 partDrawV 5th arg, G-6 0x426E00 text overlay,
+  G-7 absent-part fill fallbacks inventory, G-8 palette/ink interaction).

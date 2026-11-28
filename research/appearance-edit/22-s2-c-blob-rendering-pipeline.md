@@ -271,8 +271,9 @@ Intersects dst with the surface clip, then:
   — genuine **texture tiling** of the whole part image across the rect.
 
 Used as a **base layer** under the 3-band/9-slice renderers: `widgetBaseFill` (part idx
-1), `bmpSetMetrics` (part idx 156), `bmpSetCellState`, `mbarTitleBackground` (255),
-`mbarDrawTitleItem` (433/434/435).
+1), `bmpSetMetrics` (part idx 156), `bmpSetCellState`, `mbarTitleBackground` (0xFF),
+`mbarDrawTitleItem` (0x101/0x102 + 0x105/0x106; original "433/434/435" numbers
+**DISPROVEN** — V2.1-rem, doc 24 §8.4).
 
 ### 4.8 hlineAlpha (0x425D30) / vlineAlpha (0x425F20)
 
@@ -354,10 +355,15 @@ Both are called only from `mbarDrawTitles` (0x42EF60):
   further confirmation of §2.2.
 
 Part-index → widget meaning for 255/256/261..263/433..435: **SUPERSEDED (Batch V
-V2.1 / doc 24)** — the mbar code-verified indices are 0x101/0x102 (background, EMPTY
-in the built-in) and 0x105/0x106 (content tiles); the 255/256/433-435 set is not
-reproducible from the mbar painter disassembly (preserved as open item doc 24 §5/4).
-The full part-index → widget/state map is now doc 24 (V2.1, 58 code-verified indices
+V2.1 / V2.1-rem / doc 24)** — FINAL: mbarTitleBackground parts 0xFF (255, tiled path)
+and 0x100 (256, 9-slice path) are **genuine and base-verified** (Batch G was right on
+255/256); mbarDrawTitleItem uses 0x101/0x102 (state-dependent title background, EMPTY
+in the built-in) + 0x105/0x106 (state-dependent content tiles) — the "base + overlay"
+structure of the original description is correct, the 433-435 (0x1B1-0x1B3) indices are
+**DISPROVEN** (no code reference: displacement 0x704/0x708/0x70C and immediate-form byte
+searches negative; doc 24 §8.4), and 261-263 = 0x105/0x106 CONFIRMED + 0x107 unverified.
+The full part-index → widget/state map is now doc 24 (V2.1-rem, 112 code-referenced
+indices, 107/142 built-in slots with verified consumer)
 across SLDR/scrollbar/MBAR/KOLR/BPMN/window-content; the built-in + corpus canonical
 set is 142 slots, not 175).
 
@@ -477,7 +483,7 @@ dual-use documented instead). No GDT/archive types touched.
 | G-1 | modeWord full semantics for 16/25/32bpp alpha thunks (bit0 only proven at part call sites) | open |
 | G-2 | partToSkinDib: exact output DIB record layout, role of a2, pixel-copy details | open |
 | G-3 | 25bpp pixel layout (blit-only mode; no sampler) | open |
-| G-4 | 175-entry part table: index → widget/state identity | **closed → doc 24** (V2.1): 58 code-verified indices (SLDR 18, scrollbar 12, MBAR 4, KOLR 3, BPMN 9, window-content 12; 0x101/0x102 empty in built-in); canonical set = 142 slots (built-in == corpus); 86 used built-in slots still lack a code-verified consumer (listed unassigned, no speculative names). Data-driven index fields = backlog doc 24 §5 (V2.1-rem). |
+| G-4 | 175-entry part table: index → widget/state identity | **PARTIAL (owner directive, V2.1-rem FINAL)** — doc 24 §8: 112 code-referenced indices; 107/142 built-in populated slots have a code-verified consumer (75%); exact machine-readable sets in `data/parts/part_sets.json` (no count-subtraction); 35 unverified slots classified nonblocking with per-group evidence (doc 24 §8.6); 5 referenced-but-unpopulated (0x01, 0xB8, 0xFF, 0x101, 0x102); 0x1B1-0x1B3 disproven; TIKB 18-state jump table decoded (doc 24 §8.2). Every S3-initial widget has ≥1 verified part + verified absent-part fallback. |
 | G-5 | 0x42CED0 (third partDraw/partDrawV caller) identity | **resolved → doc 24**: 0x42CED0 = SEPR (separator) part renderer, renamed `seprRender`; sole caller = SEPR class paint slot (0x436100). |
 | G-6 | 0x426E00 (mbar title text overlay) internals | open |
 | G-7 | partRecord32 remaining fields (+0x04..+0x08, +0x11..+0x1F) — finish decoding 0x406BD0 | open |

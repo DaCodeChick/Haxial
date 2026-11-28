@@ -220,11 +220,16 @@ flags, size u32BE, offset u32BE) record, binary-searched; NOT an eight-char stri
 - **Batch V IN PROGRESS** (validation & closure, docs 23–24): V1 font-pipeline
   closure COMPLETE (two-object font model: fontCtxObj ≠ s2FontObj; .fnt =
   count × 24B face blocks + D × 16B row tables + per-face pixel pool;
-  author pstr @+0x58; V1.4 corpus revalidation 15/15). **V2.1 COMPLETE**
-  (doc 24): part-index → widget/state map — 58 code-verified indices
-  (SLDR/scrollbar/MBAR/KOLR/BPMN/window-content), 142-slot canonical part
-  schema (built-in == corpus), 5 renderer renames (prgs/sepr/box/kolr/bpmn),
-  G-5 resolved (0x42CED0 = SEPR), mbar index correction (0x101/0x102/0x105/
-  0x106). Remaining: V2.2 (C-blob residual), V2.1-rem (data-driven index
-  fields), V2.3–V7, final doc 23 + S2 verdict.
-- Remaining S2 batches: V (validation, docs 23–24).
+  author pstr @+0x58; V1.4 corpus revalidation 15/15). **V2.1 + V2.1-rem
+  COMPLETE** (doc 24): part-index → widget/state map — **112 code-referenced
+  indices; 107/142 built-in slots with verified consumer (75%)**; no
+  data-driven part-index storage exists (all families constant); TIKB 18-state
+  jump table decoded (0x457858); labelMarkerDraw 20 indices base-verified via
+  [styleCtx+0x38]=g_appCurrent; 0x1B1-0x1B3 ("433-435") DISPROVEN, 0xFF/0x100
+  CONFIRMED; 35 unverified slots classified nonblocking (doc 24 §8.6); 15
+  renderer renames total (prgs/sepr/box/kolr/bpmn + tikb/listRow/miscPart/
+  winChrome/winPre/winContentParts/editorCell/textPart); G-5 resolved;
+  **G-4 PARTIAL (final, owner directive)** with machine-readable exact sets
+  (data/parts/part_sets.json). Remaining: V2.2 (C-blob residual), V2.3–V7,
+  final doc 23 + S2 verdict.
+- Remaining S2 batches: V (validation, docs 23–24; V2.2+ pending).
