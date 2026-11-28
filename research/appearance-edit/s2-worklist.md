@@ -923,3 +923,19 @@ justification; no approval requests between routine sub-batches.
 - NEXT: V2.3 (rendering arithmetic verification: SLDR thumb/fill formulas,
   9-slice stretch arithmetic, partBlitRepeat tiling arithmetic — code re-derivation
   + spot checks vs partRecord32/caps fields).
+
+## Batch V — V2.3 rendering arithmetic verification (2026-11-27) — COMPLETE
+
+- nineSliceBlitC full call structure extracted (both flag branches):
+  9-region model CONFIRMED — corners 1:1 + alpha; edges = repeat (tiled flag,
+  partBlitRepeat/V, src stepped by (srcW,srcH)) or stretch (0x4292B0,
+  non-tiled); center = 0x4291B0 stretch or dibSamplePixel + solid fill (1×1
+  degenerate); ext gradient inset pre-pass (extContentFill).
+- Rect boundary formulas CONFIRMED (dstW-capR / dstH-capB / srcW-capR /
+  +capL left origin); full 9-region per-rect set = PARTIALLY derived,
+  nonblocking (V4 screenshot validation follow-up).
+- SLDR geometry: NOT reopened (Batch D stands; runtime-unverified anomaly
+  preserved per owner directive).
+- 0x4291B0/0x4292B0 left FUN_* (role PROBABLE, no speculative names — V5 audit).
+- doc 22 §9.6 written.
+- NEXT: V3 (lifecycle, ownership, and framework closure).

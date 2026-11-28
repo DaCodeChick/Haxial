@@ -561,3 +561,54 @@ is fully documented, so the remaining preview-builder details do not block S3.
 
 *Batch G complete. Next: Batch V (final audit & readiness) — doc 22 is this document
 (numbered per the S2 sequence; it is the 22nd research document).*
+
+## 9.6 V2.3 Rendering arithmetic verification (2026-11-27)
+
+Scope: verify the rendering geometry to implementation-ready (structure-level
+arithmetic; no pixel-loop re-derivation). Evidence: nineSliceBlitC (0x4293B0,
+383 lines) full call-structure extraction, both flag branches.
+
+**9-slice region model — CONFIRMED (both branches of nineSliceBlitC):**
+
+- Inputs: raw part header (decoded into a 32B local via cBlobHeaderDecode),
+  dst quad {x,y,w,h}. Caps from header +0x0C..+0x0F (capL/capT/capR/capB).
+- Pre-pass (only when flags & 0x10): **extContentFill** (0x426830) gradient-fills
+  the content-inset rect (insets from ext +8..+B, offset into dst origin; gradA/
+  gradB from ext dwords zeroed of mode/pad bytes; ext mode byte = 1 H / 2 V
+  gradient).
+- **Corners (4 regions): 1:1 blit with alpha compositing** (bmpBlitAlpha
+  0x427FD0 in the tiled branch; DIB-routed in the non-tiled branch). Corners are
+  NOT scaled — src {0,0,capL,capT} → dst {x,y,capL,capT} etc.
+- **Edges (4 regions):**
+  - flags & 1 (tiled, dominant in corpus: 2250/4243): **repeat** —
+    partBlitRepeat (0x429220, horizontal edges) / partBlitRepeatV (0x429320,
+    vertical edges): blit the center-src block repeatedly, stepping the source
+    origin by (srcW, srcH) (Batch G mechanism, now confirmed as the 9-slice edge
+    mode). Left edge src origin offset by +capL (code-verified).
+  - flags & 1 clear: **stretch** via 0x4292B0 (edge stretch; called for H and V
+    edges — name deferred, role PROBABLE from position/args).
+- **Center (1 region):** stretch via 0x4291B0 (called in both branches; role
+  PROBABLE = center stretch blit; name deferred) — or, when the center src is
+  degenerate (1×1), **dibSamplePixel** (0x4444A0) single-pixel sample + solid
+  fill (0x4265D0) — code-CONFIRMED (Batch G "single sampled pixel center" now
+  tied to the exact call).
+- **Rect arithmetic (CONFIRMED fragments):** dst center boundaries
+  `dstW - capR`, `dstH - capB`; src center width `srcW - capR` (left strip starts
+  at src +capL). The full per-region rect set (all 9 regions, both branches) is
+  **PARTIALLY derived** — remaining rect-setup stores were not exhaustively
+  re-read; the structure + boundary formulas above are code-verified. Classified
+  nonblocking: the region topology + repeat/stretch mode selection + 1:1 corner
+  rule + center solid-fill rule are sufficient for S3's initial 9-slice
+  implementation; pixel-exact per-region rects for degenerate sizes (dst < caps)
+  are a V4 (screenshot validation) follow-up.
+
+**SLDR / scrollbar geometry:** NOT re-derived (Batch D closure stands; the
+SLDR render-term anomaly remains runtime-unverified per owner directive — no
+contradictory evidence introduced here).
+
+**partBlitRepeat tiling arithmetic:** mechanism CONFIRMED (Batch G) — whole-block
+repeat with (srcW,srcH) source stepping; its 9-slice edge role confirmed above.
+No new arithmetic contradictions found.
+
+**Ghidra:** no renames (0x4291B0/0x4292B0 left FUN_* — role PROBABLE only, no
+speculative names; deferred to V5 audit). No regressions.
