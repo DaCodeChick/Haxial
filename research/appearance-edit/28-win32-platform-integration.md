@@ -1,6 +1,13 @@
 # 28 — Win32 Platform Integration Audit (S3.0a)
 
-Status: IN PROGRESS (W1–W3 verified; W4–W12 in work).
+Status: COMPLETE (W1–W12, S3.0a) + **S3.0a.1 correction pass applied**
+(2026-11-28): DDE initialization semantics (C1), cursor mask semantics,
+COM identity (ShellLink, not OLE in-place view), clipboard coverage
+(CF_BITMAP pair resolved), class-name strings, utility-window position,
+thread-bridge framing, milestone mapping (C6), and the §14 contract
+dispositions (C4) were corrected per owner review. See §11.2/§11.3 and
+the "[S3.0a.1 ...]" markers inline; the correction record is preserved
+in this doc, doc 06, and `s30a-worklist.md`.
 Session: S3.0a (2026-11-28), supplementary platform-integration audit.
 S2 remains CLOSED; S3.0 architecture reconciliation complete. This document
 is a **platform integration specification**: how AppearanceEdit 1.400 uses
@@ -35,11 +42,14 @@ claim is based on the S2 record (docs 00–27) it is cited as "S2: doc N".
 - **No GetWindowLong/SetWindowLong**: HWND↔object association is an
   internal linked list (head `0x466350`, +0x0C = HWND) with linear-scan
   lookup (`FUN_0040b490`). **Resolved** (was open question).
-- The app registers **two window classes** with **per-instance unique
-  class names** (`"%sstdwintskbclass%%"` / `"%sstdwinclass%%"` format
-  strings, prefix from an app-token pstr at `0x466A10`): class 1
+- The app registers **two window classes** with **literal wide class
+  names** (`%%stdwintskbclass%%` / `%%stdwinclass%%` at 0x4665A8/0x4665D0;
+  raw-byte-verified S3.0a.1 — used as-is, **no format processing**; the
+  app-token pstr at `0x466A10` feeds the utility window **title**, not
+  the class name): class 1
   (WndProc `0x40B590`) owns a **hidden off-screen utility window**
-  created at (65536, 65536) 100×32; class 2 (WndProc `0x40EB50`,
+  created at (10000, 10000) 100×32 (decimal; S3.0a.1 corrected from the
+  erroneous "65536" record); class 2 (WndProc `0x40EB50`,
   CS_VREDRAW|CS_HREDRAW) owns **every Haxial UI window**.
 - Window decoration is **custom-drawn inside a native
   WS_POPUP|WS_CAPTION|WS_SYSMENU frame**; the four resize borders are
@@ -59,8 +69,8 @@ claim is based on the S2 record (docs 00–27) it is cited as "S2: doc N".
   `WM_ACTIVATE` (quit decision) and **four app-defined custom messages**:
   0x312 (token-callback registry), 0x48F (app-focus edge, broadcast from
   WndProc on KILLFOCUS/ACTIVATE), 0x496 (nested drain + deferred
-  widget-event flush), 0x4A0 (thread-message handoff, the
-  OLE/DDE-worker bridge).
+  widget-event flush), 0x4A0 (thread-message handoff; source thread
+  unverified — §11.5).
 - **Ledger check (re-verified, 2026-11-28)**: the post-dispatch switch is
   a **cumulative-subtract** ladder on `msg`: subtract 0x12 (case
   WM_ACTIVATE), then 0x300 (case **0x312**), then 0x17D (case
@@ -73,9 +83,10 @@ claim is based on the S2 record (docs 00–27) it is cited as "S2: doc N".
   handler and the `PostMessageW(NULL, 0x48F)` broadcast both require the
   0x48F case.)
 - The app **does not create threads** (no CreateThread import). Thread
-  messages (`PostThreadMessageW`) target the OLE/DDE worker thread
-  created by `OleInitialize`/`DdeInitializeW` (called at startup /
-  service registration respectively).
+  messages (`PostThreadMessageW`) target `g_threadBridgeTid` (`0x47A5C4`);
+  no direct writer of that global was found in `.text`, so the intended
+  source thread is **unverified** (§11.5). [S3.0a.1: S3.0a attributed the
+  target to an "OLE/DDE worker thread" — retracted as unsupported.]
 - Termination: `g_quitFlag` (`0x466944`) set by the WM_ACTIVATE quit
   decision (registered callback `FUN_00403930` with app ctx, or default
   setter) → loop exits → `shutdownApp` (`g_exitCallback` then
@@ -105,7 +116,7 @@ Method: static PE parse (`tools/research/pe_imports.py`), Ghidra MCP
 xref sweep over all IAT slots, decompilation + raw-disassembly
 verification of the init/window/input/present path. No execution of the
 target. Machine-readable data: `data/win32/imports.json` (validated
-113/320 by `tools/research/build_imports.py`).
+113/324 by `tools/research/build_imports.py`).
 
 Five-way classification used throughout:
 (1) original Win32 API behavior, (2) original Haxial framework behavior,
@@ -121,8 +132,9 @@ belongs to.
 → 113 entries, 0 by-ordinal, 7 descriptors. **Cross-validation**: Ghidra
 `list_imports` = 113; name sets **exact match** (113/113).
 
-**Call-site sweep**: `get_xrefs_to` over all 113 IAT slots → **320
-unique call sites**, all `READ` references (IAT pointer read at `CALL
+**Call-site sweep**: `get_xrefs_to` over all 113 IAT slots → **324
+unique call sites** (S3.0a.1: count includes the corrected DDE
+attributions), all `READ` references (IAT pointer read at `CALL
 [0x48d…x]`), except 6 DDE sites recorded as `INSTRUCTION` (consecutive
 `CALL [IAT]` sequences inside the DDE registration function; see §13).
 Every import has ≥1 discovered consumer. Machine-readable:
@@ -177,8 +189,10 @@ cluster), disk/volume enumeration (GetVolumeInformationW/
 GetLogicalDriveStringsW/GetDriveTypeW/GetDiskFreeSpaceW —
 `FUN_0041b680` disk-info), GetModuleFileNameW (app path), GetCommandLineA
 (CRT), ShellExecuteW (`FUN_0041b9e0` — "open with"/file association,
-app menu), the DDE service registration in `FUN_0044c300` (app-level
-inter-process feature; §13).
+app menu), the DDE service registration in `ddeServiceInit`
+(`0x41C1A0`; app-level inter-process feature; §11.2). Note: `FUN_0044C300`
+is `urlOpenShell` (the shell URL launcher, §11.4), not the DDE
+registration. [S3.0a.1 correction of a misattributed address.]
 
 **CRT/runtime support** (not framework, do not reproduce): entry
 (`0x445734`) SEH/TLS/crit-section startup, `FUN_00452xxx` cluster
@@ -190,10 +204,11 @@ The app additionally uses `IsBadReadPtr` defensively in the widget event
 path (`FUN_00414890/0x413ed0/0x413dd0/0x413fd0`, `FUN_0044afd0`) —
 era-typical, **do not reproduce** in modern Rust.
 
-**Unresolved**: none at import level (all 113 have consumers); two
-functional clusters need decoding before classification is final: DDE
-service (`FUN_0044c300` + thunks) and the CoCreateInstance CLSID
-(`FUN_00418ac0`) — W8.
+**Unresolved**: none at import level (all 113 have consumers); both
+functional clusters formerly pending are now decoded: DDE service
+(`ddeServiceInit` + `ddeTransactionCallback`, §11.2) and the
+CoCreateInstance cluster (**CLSID_ShellLink resolver**, §11.3).
+[S3.0a.1]
 
 ## 5. Application lifecycle and message loop (W2) — CONFIRMED
 
@@ -301,17 +316,8 @@ Notes:
   (CONFIRMED app-internal: all posters are in-process PostMessageW /
   PostThreadMessageW sites; 0x48F is broadcast with hwnd=NULL).
 
-Notes:
-- `GetMessageW == -1` (error) skips dispatch; loop exit then depends on
-  `g_quitFlag` — the error path is expected to route through the fatal
-  handler (W9). **PROBABLE, not fully traced.**
-- **No TranslateMessage** — characters arrive via Haxial's own
-  `ToUnicode` path (W6).
-- `WM_ACTIVATE` is handled **by the loop, after DispatchMessageW** — the
-  WndProc forwards WM_ACTIVATE to DefWindowProc (W4).
-- 0x312 and 0x18F are **app-defined custom messages** (PROBABLE: not
-  standard Windows messages; posters are all in-process — PostMessageW
-  sites exist only in the app's own functions).
+[S3.0a.1: a duplicated second "Notes:" block left in the S3.0a draft —
+which still referenced the retracted misread value 0x18F — was removed.]
 
 ### 5.3 Deferred task queue (`FUN_0044b300` + list at `0x466B70`)
 
@@ -348,7 +354,7 @@ constant event code 0x21** (new event code; semantics pending, W6/W10).
 | 0x312 | app token-callback | (pending W8) | loop → `FUN_0040F7C0(wParam)` | one-shot callback registry at `0x46661C` keyed by token |
 | 0x48F | app focus edge | WndProc2 WM_KILLFOCUS/WM_ACTIVATE (broadcast, hwnd=NULL); tray cluster (state writers) | loop → `FUN_0040BC70()` | edge-detected delivery of `DAT_004662A6` ("no focused window" pending byte) to callback at `0x466370` (arg = pending==0, i.e. "refocused") |
 | 0x496 | drain + flush | (pending W8 — tray/dialog/appearance paths) | loop → nested drain + `FUN_0041BA70` | drain one queued message (handling 0x12/0x312/0x48F/0x4A0 inline) then flush deferred widget-event queue (code 0x21) |
-| 0x4A0 | thread handoff | OLE/DDE worker thread via `PostThreadMessageW` (`FUN_0044B400`; direction pending W8) | loop → `FUN_0044B460()` | main-thread marshalling for worker-thread work |
+| 0x4A0 | thread handoff | `threadBridgePost` (`FUN_0044B400`) via `PostThreadMessageW(g_threadBridgeTid, 0x4A0)`; no direct writer of the tid global found in .text — source thread unverified (§11.5) | loop → `FUN_0044B460()` | main-thread marshalling for queued worker work |
 | 0x48C | tray hide | (utility-window directed) | WndProc1 | `FUN_0040B360(0)` on lParam 0x201/0x204/0x207 |
 | 0x48D | tray show | (utility-window directed) | WndProc1 | `FUN_0040B360(1)` |
 | 0x48E | focus changed repaint | WndProc2 WM_SETFOCUS/WM_KILLFOCUS/WM_ACTIVATE (self) | WndProc2 (0x20B+0x283 case) | `winPrePaint(rec, 0)` deferred focus repaint |
@@ -371,17 +377,23 @@ Idempotent (class-atom guards). Three phases:
    - icon: `LoadImageA(g_hInstance, MAKEINTRESOURCE(100), IMAGE_ICON, 16,
      16, LR_DEFAULTCOLOR)` → fallback `LoadImageA(..., "AppIcon", ...)`
      → fallback `LoadIconA(NULL, IDC_ARROW)`; stored `HICON_004662B0`;
-   - lpszClassName = wide string from format `"%sstdwintskbclass%%"`
-     (0x4665A8) with app-token prefix (pstr at `0x466A10`);
+   - lpszClassName = literal wide string `%%stdwintskbclass%%`
+     (0x4665A8; raw-byte-verified S3.0a.1 — used as-is, no format
+     processing);
    - `RegisterClassExW`; failure → `FUN_0041D7F0(0x57, 0x328)`.
 2. **Hidden utility window** (if `HWND_004662AC == NULL`):
    - title = app-token pstr → wide (max 0x7E);
-   - `CreateWindowExW(0, classAtom, title, 0x10CA0000, 0x10000, 0x10000,
+   - `CreateWindowExW(0, classAtom, title, 0x10CA0000, 10000, 10000,
      100, 0x20, NULL, NULL, g_hInstance, NULL)`;
    - style `0x10CA0000` = WS_VISIBLE|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|
      WS_DLGFRAME|WS_SYSMENU|WS_POPUP (bit decode pending confirmation);
-   - **position (65536, 65536), 100×32 — deliberately off-screen**;
+   - **position (10000, 10000), 100×32 — off-screen** (decimal; the
+     WndProc1 0x207 handler repositions to the same coordinates);
+     [S3.0a.1: the S3.0a "(65536, 65536)" record was a decimal/hex
+     misrendering of the same immediates — corrected from the decompile];
    - record globals 0x4662B4..0x4662CC {0x98, hwnd, 7, 0x48C, icon};
+     the hwnd (0x4662AC, `g_mainWinHwnd`) holds **this utility window**
+     and is the owner of all class-2 UI windows;
    - role (PROBABLE): owner of top-level windows (they pass
      `HWND_004662AC` as owner in `windowCtor`) + sink for
      window-directed messages; the "skb" in the class name suggests
@@ -389,15 +401,20 @@ Idempotent (class-atom guards). Three phases:
 3. **Class 2** (atom `DAT_004662A8`):
    - style **8 = CS_VREDRAW|CS_HREDRAW**; **WndProc = `FUN_0040eb50`**;
    - icon `LoadIconW(NULL, IDC_ARROW)`;
-   - lpszClassName = `"%sstdwinclass%%"` (0x4665D0);
+   - lpszClassName = literal wide string `%%stdwinclass%%` (0x4665D0);
    - `RegisterClassExW`; failure → `hError(0x1001b, 0x57, 0x34d)`
      (fatal — UI class is mandatory);
    - `FUN_0041d400(1)` (default cursor set, §12);
    - `_DAT_00466358 = 0; _DAT_00466368 = 4` (list-adjacent counters/flags).
 
-**Per-instance class names** (CONFIRMED format strings): prevents
-cross-instance message interference and lets the framework recognize its
-own windows by class; the trailing literal `%` is an escaped percent.
+**Fixed class names** (S3.0a.1 correction): both names are literal wide
+strings — `%%stdwintskbclass%%` (class 1) and `%%stdwinclass%%`
+(class 2) — registered once per process behind atom guards; all
+windows of a class share the name within and across processes. The
+S3.0a "per-instance unique / format string with app-token prefix"
+claim is **retracted** (raw-byte verification of 0x4665A8/0x4665D0;
+the app token feeds only the utility window's title). The `%%` are
+literal characters in the names, not escaped percents.
 
 ### 6.2 Window object model (records at list `0x466350`)
 
@@ -760,10 +777,15 @@ lParam Alt-transition bit (0x1000000) → keyCode **0x58**, chr **10**
 
 1. **Windowless app timers** (`timerCreate` 0x41C560 family, S2): 24B
    object {next, magic **0x1F0D2B21**, timerID, callback, ctx,
-   oneShot}; **`SetTimer(NULL, 0, ms, timerMsgProc)`** — the callback
-   is delivered by the system's timer machinery **directly to
-   `timerMsgProc`** (4th SetTimer argument), never through the message
-   loop — which is why the loop switch (§5.2) has **no WM_TIMER case**.
+   oneShot}; **`SetTimer(NULL, 0, ms, timerMsgProc)`**. [S3.0a.1
+   correction: S3.0a stated the callback is delivered "directly,
+   never through the message loop" — that is wrong.] A windowless
+   timer with a TIMERPROC still generates WM_TIMER on the owning
+   thread, and **`DispatchMessageW` is what invokes `timerMsgProc` for
+   that message** (the 4th SetTimer argument). The absence of a
+   WM_TIMER case in the loop's post-dispatch switch (§5.2) only means
+   Haxial performs no *additional* loop-level handling of timer
+   messages; it does not establish any bypass of the message pump.
    Global list @ `0x466C10`. `timerDestroy/timerReset/timerOneShotStop`
    wrap KillTimer.
 2. **Windowed menu timeout**: a `SetTimer(id 0)` on the **utility
@@ -782,10 +804,19 @@ S2-established skin/ink timers. (Full census = S2 doc 25 §timer table.)
   cursor; other types → NULL). width = (byte@+6 + 15) & ~7, height =
   byte@+7, both ≤ 64. Hotspots x=byte@+3, y=byte@+0xD. Mask data at
   record + 5 + byte@+0xF: **2bpp packed, 4 px/byte, MSB-first**; per-pixel
-  codes: **0 = pass (AND=1,XOR=0), 1 = XOR bit set (AND stays 1),
-  2 = invert (AND clear + XOR set), 3 = opaque (AND clear)** (case-3 bit
-  arithmetic per disassembly; effective Win9x semantics as listed). →
-  `CreateCursor(g_hInstance, xHot, yHot, w, h, AND, XOR)`.
+  codes (2bpp, 4 px/byte, MSB-first) map to the AND/XOR planes as
+  follows — AND plane pre-filled 0xFF, XOR plane zeroed, then per
+  pixel: **0 = AND 1, XOR 0 → destination unchanged (transparent)**
+  (no plane change); **1 = AND 1, XOR 1 → invert destination** (XOR
+  plane |= bit); **2 = AND 0, XOR 1 → opaque white** (AND &= ~bit,
+  XOR |= bit); **3 = AND 0, XOR 0 → opaque black** (AND &= ~bit). These
+  are the standard Win32 monochrome-cursor semantics; the case-1/2/3
+  bit arithmetic is decompile-verified. [S3.0a.1 correction: S3.0a's
+  labels "1 = XOR bit set / 2 = invert (AND clear + XOR set) /
+  3 = opaque (AND clear)" conflated the 2bpp resource codes with the
+  resulting native mask bits — the code→plane mapping is as above, and
+  the semantic labels are the standard monochrome combinations.]
+  → `CreateCursor(g_hInstance, xHot, yHot, w, h, AND, XOR)`.
 - **Cache**: 20 handle slots @ `0x466C28` (4B stride) + secondary list
   @ `0x466C20` (S2). `cursorCacheReset` (skin install post-step #2):
   `GetCursor()` to remember the **live** cursor; destroy all cached
@@ -800,7 +831,7 @@ S2-established skin/ink timers. (Full census = S2 doc 25 §timer table.)
 
 ## 11. Platform services (W8) — CONFIRMED
 
-### 11.1 Clipboard (text only)
+### 11.1 Clipboard
 
 - `clipboardSetText` (0x41C880): `GlobalAlloc`-wrapper copy
   (`FUN_0041c760`: GlobalAlloc/Lock/memCopy/Unlock) →
@@ -811,33 +842,79 @@ S2-established skin/ink timers. (Full census = S2 doc 25 §timer table.)
 - `clipboardGetText` (0x41CA30): `GetClipboardData(0x0D)` →
   `FUN_0041c900` (GlobalLock/GlobalSize/copy/GlobalUnlock) →
   `CloseClipboard`; **no GlobalFree** (clipboard keeps ownership).
-- `FUN_0041cc50`/`FUN_0041d0b0` = second set/get pair (same pattern;
-  format ID pending — PROBABLE second format or a MOVEABLE-variant;
-  not on any backend-critical path).
-- **No CF_HDROP / CF_BITMAP / custom formats** — the app's clipboard is
-  **CF_UNICODETEXT only** (S2 UI: text field copy/paste).
+- `FUN_0041cc50`/`FUN_0041d0b0` = second set/get pair — **RESOLVED
+  (S3.0a.1): CF_BITMAP (8) with DIB payload.** `FUN_0041cc50`: Global
+  copy (`FUN_0041cad0`) → `SetClipboardData(8, hMem)` (ownership
+  transfers on success, freed on failure). `FUN_0041d0b0`:
+  `GetClipboardData(8)` → `GlobalSize`/`GlobalLock` →
+  **`dibInfoDecode`** (DIB decode) → `GlobalUnlock`. This is a bitmap
+  copy/paste path (image editing), not a text variant.
+- **No CF_HDROP; no custom formats observed in the audited paths.**
+  The app's confirmed clipboard formats are **CF_UNICODETEXT (text) +
+  CF_BITMAP (DIB)**. [S3.0a.1 correction: the "CF_UNICODETEXT only" /
+  "no CF_BITMAP" claims are retracted — the CF_BITMAP pair is
+  decompile-verified above.]
 
-### 11.2 DDE server (vestigial — inverted-condition finding)
+### 11.2 DDE server (attempted registration; runtime state unverified)
 
-Structure (all CONFIRMED by decompile + disassembly):
+**Correction record (S3.0a.1):** S3.0a misread the initialization gate.
+`DdeInitializeW` returns `DMLERR_NO_ERROR` (0) on success and a nonzero
+DMLERR code on failure (authoritative DDEML documentation — verified
+against both the original Win95-era reference, which lists Win95
+support for this API, and current MSDN). The `TEST EAX,EAX / JNZ` at
+0x41C1DB therefore continues the registration block **only on
+success** — a normal success-gated initialization. The S3.0a claims
+"inverted condition", "advertise only on failure", "service never
+advertised in this build", and "DDE server dormant/vestigial" are
+**RETRACTED**. (The disassembly address 0x41C1DB was correctly
+identified in S3.0a as the TEST/JNZ site; only its interpretation was
+wrong.)
+
+Structure (all CONFIRMED by decompile + disassembly; S3.0a.1
+re-verified):
 
 - **Registration** (`ddeServiceInit` 0x41C1A0, called from
   `appCallbackRegister`): once-only guard `g_ddeInitialized
-  (0x48E0E1)`; `DdeInitializeW(&inst, ddeTransactionCallback, afCmd
-  = 0x20, 0)`. **Service advertisement is gated on
-  `DdeInitializeW == 0` — i.e. only on FAILURE** (disasm 0x41C1DB
-  `TEST EAX,EAX / JNZ skip`). On success the block is skipped; on
-  failure the `DdeCreateStringHandle*` calls receive instance 0 and
-  fail, so `DdeNameService` (guarded on non-NULL handle) never runs.
-  **Net effect: the DDE service is never advertised in this build** —
-  the integration is dormant (a shipped inverted condition, or an
-  intentionally disabled feature). Import set is server-side only
-  (no DdeClientConnect/DdePostTransaction/DdeAck) — no DDE client.
-- **Handles** (would-be): service = **exe basename** (extension
-  stripped, `DdeCreateStringHandleW`, CP_WINUNICODE 0x4B0) →
-  `g_ddeServiceHsz (0x466BB0)`; topics **"System"** and
-  **"WWW_OpenURL"** (CP_USASCII 0x3EC) → `g_ddeTopicSystemHsz /
-  g_ddeTopicOpenUrlHsz`.
+  (0x48E0E1)`; `DdeInitializeW(&inst, ddeTransactionCallback, afCmd =
+  0x20 (WTINPROCESS), 0)`. (The prologue's `MOV EAX, 0x1004; CALL
+  0x44BE50` is a Borland C large-frame extension idiom — a 0x1004-byte
+  zeroed stack buffer for the module path — not a DDE call; S3.0a.1
+  clarification of the decompiler's misparsed "first call".) Import
+  set is server-side only (no DdeClientConnect/DdePostTransaction/
+  DdeAck) — no DDE client.
+- **On successful initialization (return 0):**
+  `GetModuleFileNameW(NULL, buf, 0x7FF)` → **service name = exe
+  basename** (after the last `\`; truncated at the last `.`);
+  `DdeCreateStringHandleA(inst, "System", 0x3EC)` →
+  `g_ddeTopicSystemHsz (0x466BB4)`;
+  `DdeCreateStringHandleA(inst, "WWW_OpenURL", 0x3EC)` →
+  `g_ddeTopicOpenUrlHsz (0x466BB8)`;
+  `DdeCreateStringHandleW(inst, basename, 0x4B0)` →
+  `g_ddeServiceHsz (0x466BB0)`. Documented DDEML semantics for
+  `DdeCreateStringHandle*`: **success = nonzero HSZ (local atom),
+  failure = 0 (NULL)** — verified against the original Win95-era
+  Win32 reference and current MSDN.
+  **If `g_ddeServiceHsz != 0` (valid handle):**
+  `DdeNameServiceW(inst, g_ddeServiceHsz, hszTopic = NULL,
+  dwFlags = NS_ADDSERVICE (1))` — service advertisement is attempted
+  with the valid service handle. `g_ddeInitialized` is set on all
+  post-init paths.
+- **Historical conclusion (verified control flow + documented API
+  semantics):** DDE initialization is success-gated, and service
+  registration is **attempted following successful DDE initialization,
+  with further handle-dependent conditions** (a valid service HSZ is
+  required for the `DdeNameServiceW` call). **Whether the service was
+  actually live at runtime is UNKNOWN** — no runtime capture exists in
+  this study; the code neither claims nor excludes runtime liveness.
+  [S3.0a.1: this section must not be read as "dormant" nor as
+  "confirmed live".]
+- **Residual code observations (nonblocking):** the topic handles
+  "System"/"WWW_OpenURL" are created, but `DdeNameServiceW` is called
+  with `hszTopic = NULL`; how DDEML relates those topics to the
+  advertised service is a DDEML runtime-semantics question not settled
+  here (§15). The binary pushes 4 arguments to `DdeNameServiceW`
+  (the modern 5-parameter signature has a trailing `dwTimeout`; era
+  header difference — recorded, not resolved).
 - **Callback** (`ddeTransactionCallback` 0x41BF50):
   - msg **0x1062** (handshake/WNDCHANGED class): accept only if
     topic ∈ {System, WWW_OpenURL} **and** item == service name
@@ -880,15 +957,39 @@ Structure (all CONFIRMED by decompile + disassembly):
   open in the app** (the .hap drag-and-drop open path; S2 file layer).
   `ReleaseStgMedium` in the sibling handlers (0x4471F0/260) for the
   GetData/Drop cleanup.
-- **`oleInPlaceViewCreate`** (0x418AC0): `CoCreateInstance(
-  **CLSID_InPlaceFrame (00021401)**, NULL, CLSCTX_INPROC_SERVER,
-  **IID_IViewObject (000214F9)**, &obj)` (disasm-verified push order —
-  Borland-style all-stack stdcall); QI **IID_IStream (0000010B)**;
-  IViewObject slot calls SetExtent (slot 5) / SetBounds (slot 3);
-  completion → `threadBridgePost` + `FUN_00418880(str)` app hook.
-  PROBABLE: an OLE in-place view convenience (render an external
-  storage object). **Not a backend contract** (owner: no speculative
-  contracts; D6) — recorded for completeness only.
+- **`shellLinkResolvePath`** (0x418AC0) — **CORRECTED (S3.0a.1); was
+  `oleInPlaceViewCreate` with a wrong COM-identity assignment.** The raw
+  GUID bytes at .rdata 0x45B0D8/0x45B0E8/0x45B0F8 (re-read and
+  hexdump-verified in S3.0a.1 — the S3.0a record had cited .text code
+  at 0x418B00, which is why the earlier byte-level note was unreliable)
+  are:
+  - CLSID **{00021401-0000-0000-C000-000000000046} = CLSID_ShellLink**
+    (the shell "Shortcut" / .lnk class); [S3.0a claim
+    "CLSID_InPlaceFrame" RETRACTED]
+  - IID **{000214F9-0000-0000-C000-000000000046} = IID_IShellLinkW**; [S3.0a
+    claim "IID_IViewObject" RETRACTED]
+  - IID **{0000010B-0000-0000-C000-000000000046} = IID_IPersistFile**. [S3.0a
+    claim "IID_IStream" RETRACTED]
+  (Identities verified against authoritative GUID tables: Windows SDK
+  uuid headers mirrors, the .NET ComGuids tables, Ghidra's own iids.txt,
+  Delphi/Free Pascal unit constants.)
+  **Flow (decompile-verified):** `CoCreateInstance(CLSID_ShellLink,
+  NULL, CLSCTX_INPROC_SERVER, IID_IShellLinkW, &obj)` →
+  `IUnknown::QueryInterface(obj, IID_IPersistFile, &pf)` →
+  **`IPersistFile::Load(lnkPath, 0)`** [slot 5 — loads the .lnk named
+  by param_1] → if flag param_2: IShellLinkW slot 19 (canonical vtable:
+  SetRelaunchInfo; the binary's arg split (0, 3) does not match the
+  single-argument signature — recorded, unresolved) →
+  **`IShellLinkW::GetPath(outPath, cch, WIN32_FIND_DATAW (592B
+  buffer), fFlags = SLGP_SHORTPATH (1))`** [slot 3 — resolves the
+  shortcut target, short 8.3 form] → `Release` on both views →
+  `threadBridgePost` → `FUN_00418880(resolvedPath)` app hook.
+  **Net: a .lnk → target-path resolver** (app-level convenience; OLE
+  used as an implementation mechanism — consistent with the owner note
+  that native Win32 OLE APIs may be appropriate implementation
+  mechanisms without implying any legacy OLE *view* functionality).
+  **Not a backend contract** (owner: no speculative contracts; D6; see
+  §14 row 11).
 
 ### 11.4 Shell
 
@@ -926,45 +1027,56 @@ Structure (all CONFIRMED by decompile + disassembly):
   (0x47A5C4), 0x4A0)`; the loop's 0x4A0 case runs `threadBridgeDrain`
   (snapshot+clear under CS, run callbacks on the main thread, free
   nodes from list obj 0x47A5A0).
-- **Dormancy finding (CONFIRMED by xref census)**: `g_threadBridgeEnabled
-  (0x47A5C0)` and `g_threadBridgeTid (0x47A5C4)` have **no write
-  references in .text** (reads only: 0x44B403, 0x44B440; no direct
-  stores found). With the .bss default (0), `threadBridgePost` always
-  early-returns. The COM/DnD completion calls (`oleInPlaceViewCreate`,
-  `urlOpenShell`, DDE cluster) invoke it anyway — a **wired but never
-  armed** mechanism (PROBABLE: armed by a subsystem absent in this
-  build, or an indirect store Ghidra did not associate). Either way:
-  **in 1.400, all COM/DDE/OLE completion runs on whatever thread
-  invoked the callback** — for OLE DnD that is the UI thread (DnD
-  messages are posted to the window thread), so the dormancy is
-  benign for this app.
-- **Implication (modern)**: the backend contract needs **one main
-  thread + a completion-marshalling hook** (winit already provides this
-  via event-loop proxy); the original's explicit PostThreadMessage
-  bridge is an implementation detail, not a contract.
+- **Static write-reference finding (S3.0a.1 re-framed)**:
+  `g_threadBridgeEnabled (0x47A5C0)` and `g_threadBridgeTid (0x47A5C4)`
+  have **no direct stores in .text** (reads only: 0x44B403, 0x44B440;
+  S3.0a xref census). This establishes only "no discovered direct
+  writers" — it does **not** rule out indirect stores (e.g. through a
+  runtime-computed pointer) and does **not** establish runtime
+  inactivity (no runtime capture in this study). There is no
+  CreateThread import, so no app-created thread exists in this image;
+  the intended source of the 0x4A0 handoff is therefore **unverified**.
+  The S3.0a conclusions "dormant" / "wired but never armed" are
+  re-framed: the mechanism is fully wired (queue + critical section +
+  post/drain), but its arming path was not found statically.
+- **Implication (modern, S3.0a.1)**: a backend may need a minimal
+  wakeup / event-posting capability to return asynchronous completions
+  to the main/UI thread — introduce it **only when demonstrated
+  necessary** (owner disposition, §14 row 13: deferred until justified;
+  no speculative threading infrastructure). The original's explicit
+  PostThreadMessage bridge is a historical implementation detail, not a
+  contract.
 
 ## 12. Native resource ownership matrix (W9)
 
 | Resource | Creation | Lifetime / owner | Teardown | Notes |
 |---|---|---|---|---|
-| HWND (class 1, utility) | `winClassesInit` CreateWindowExW @0x40B9C0 chain | Process; hidden (10000/65536,10000); the system-message bus (§7.3) | DestroyWindow on shutdown path | Never shown; WM_NCHITTEST=HTCLIENT; hbrBackground NULL |
+| HWND (class 1, utility) | `winClassesInit` CreateWindowExW @0x40B9C0 chain | Process; hidden (10000,10000); the system-message bus (§7.3) | DestroyWindow on shutdown path | Never shown; WM_NCHITTEST=HTCLIENT; hbrBackground NULL |
 | HWND (class 2, app windows) | `windowCtor` @0x40C159 | Per window record (288B, list 0x466350) | `nodeDestroy`: RevokeDragDrop → SetFocus(sibling) → **DestroyWindow** → registry unlink | CS_VREDRAW\|CS_HREDRAW; native caption; content fully custom-painted |
 | HWND (menu windows) | `menuObjectCtor`/`popupMenuShow` (S2) | Per menu (g_menuObj 0x466578) | `menuDestroy` (S2 + WndProc1 timer-0 auto-close) | HMENU owned inside menu object |
-| HDC | BeginPaint/EndPaint (paint chain); GetDC/ReleaseDC pairs (winBlitDib, winPrePaint) | Per paint / per blit call | EndPaint / ReleaseDC — paired, leak-free in all audited paths | No cached HDCs anywhere |
+| HDC | BeginPaint/EndPaint (paint chain); GetDC/ReleaseDC pairs (winBlitDib, winPrePaint) | Per paint / per blit call | EndPaint / ReleaseDC — paired in all audited paths | No cached HDCs anywhere |
 | HCURSOR | `cursorCreateFromMsi` (per %MSI, on demand) | Cache: 20 slots 0x466C28 + list 0x466C20 | `cursorCacheReset` on skin install (live-cursor preserved); DestroyCursor+SetCursor pairs 0x41D400/D4B0 | Appearance-owned cursors, not OS theme |
 | HICON | LoadIconA/LoadIconW (class init, tray NID) | Class object / g_trayNid | Class destroy / NIM_DELETE | Small set; no dynamic icon creation |
 | HGLOBAL | `clipboardSetText` (clipboard text); `mem*` globals (S2 file layer); DdeGetData buffer (stack) | Clipboard-owned after SetClipboardData success; app-owned for mem* | GlobalFree on clipboard set failure; memFree (S2) | DDE buffer is stack-local |
-| HSZ × 3 + HDDINST | `ddeServiceInit` | DDEML | DdeUninitialize **not imported** — never torn down (consistent with §11.2 dormancy) | Server-only, effectively dead |
+| HSZ × 3 + HDDINST | `ddeServiceInit` | DDEML | DdeUninitialize **not imported** — the DDE instance (if successfully initialized) is never torn down before process exit | Historical lifecycle limitation (S3.0a.1: no longer described as "effectively dead" — see corrected §11.2) |
 | STGMEDIUM | OLE DnD GetData | Per drag session | `ReleaseStgMedium` (3 sites, DnD cluster) | File-drop only (CF_HDROP) |
 | COM object (embedded IDropTarget) | windowCtor (in-record) | Per window record | RevokeDragDrop + record free (nodeDestroy) | vtable @+0x54 (V5) |
-| COM object (in-place view) | `oleInPlaceViewCreate` | Call scope | Release (slots +8) in-function, both success and failure paths | Balanced; no leak path found |
-| Critical sections | g_csThreadBridge 0x47A588 (+ S2: menu/instance CS) | Process | None imported (leave at exit) | Bridge dormant (§11.5) |
+| COM object (ShellLink resolver) | `shellLinkResolvePath` (S3.0a.1: was misidentified as in-place view) | Call scope | Release ×2 in-function (slot +8), both success and failure paths | Balanced in the audited paths |
+| Critical sections | g_csThreadBridge 0x47A588 (+ S2: menu/instance CS) | Process | None imported (leave at exit) | Thread-bridge state unverified (§11.5, S3.0a.1) |
 | Timer IDs | SetTimer (windowless cb + windowed id-0 menu) | Thread / utility window | KillTimer wrappers; window destroy | Two mechanisms (§10.1) |
 | Shell tray registration | Shell_NotifyIconW NIM_ADD | g_trayNid | NIM_DELETE (trayToggle mode 0) | Balanced |
 
-**Audit verdict**: no unbalanced handle paths found in the audited
-functions. The only process-lifetime resource that is never torn down
-is the (never-live) DDE instance.
+**Audit verdict (S3.0a.1 qualified)**: within the **audited paths**, the
+verified acquisition/release pairs are balanced (HDC pairs,
+RevokeDragDrop/DestroyWindow, cursor-cache teardown, ReleaseStgMedium,
+COM Release ×2, NIM_DELETE, KillTimer wrappers). Qualifications:
+(a) this is a static audit of the audited functions, **not** an
+exhaustive process-wide leak audit; (b) process-lifetime resources with
+no teardown in the image: the DDE instance (if initialized; Dde
+Uninitialize not imported) and the critical sections; (c) earlier
+S2-documented lifecycle limitations remain in force — this summary does
+not supersede them. No new unbalanced handle path was found by this
+audit.
 
 ## 13. Machine-readable inventories (W11)
 
@@ -984,61 +1096,162 @@ is the (never-live) DDE instance.
 Five-layer distinction used throughout: **(a)** original Win32 API
 behavior, **(b)** original Haxial framework behavior, **(c)**
 AppearanceEdit app behavior, **(d)** modern backend-independent
-requirements, **(e)** modern Win32 implementation choices. Rows marked
-PROPOSED are researcher recommendations pending owner approval (S3.0a
-constraint: no new D-numbers; these feed the owner review of D12–D16).
+requirements, **(e)** modern Win32 implementation choices.
 
-| # | Original (evidence) | Modern requirement (d) | Win32 choice (e) / note |
+[S3.0a.1 rewrite: S3.0a's §14 presented researcher PROPOSED rows, some
+of which contradicted the owner-approved architecture (e.g. implying
+winit owns the Win32 backend's message pump) and relied on unverified
+winit API names. The table below restates each row with the **owner
+review disposition (S3.0a.1)**. These dispositions are implementation
+guidance — they do **not** freeze Rust trait signatures, select
+dependency versions, or approve unrelated architecture proposals (no
+new D-numbers; D1–D16 unchanged).]
+
+| # | Original (evidence) | Owner disposition (S3.0a.1) | Notes (layers) |
 |---|---|---|---|
-| 1 | Dual-mode pump: blocking GetMessageW + non-blocking PeekMessageW while deferred-task queue non-empty; post-dispatch custom-message side channel (0x312/0x48F/0x496/0x4A0) | Event loop with: (i) blocking wait, (ii) a **synchronous deferred-task channel** (work that must run between messages without a window), (iii) a **post-event side channel** for app-defined messages | winit UserEvent + custom variants cover (ii)/(iii); no Windows-specific API needed (a)/(b) are pure loop logic — port as-is into the platform-agnostic core |
-| 2 | No TranslateMessage; ToUnicode-based char conversion with dead-key pairs | Input events carry: VK-equivalent code, chars (layout-resolved), modifiers, timestamp, repeat state | winit provides `WindowEvent::KeyboardInput` with `KeyEvent` (physical+logical) — maps directly; the g_vkToKeyCode table (§9.4) becomes an **app-layer** key map, not a backend one (c) |
-| 3 | 32bpp top-down DIB blit as the only output primitive; per-blit GetDC/ReleaseDC or paint HDC | Single `blit(texture, x, y)` primitive; no GDI/vector ops | (e) GDI DIB path can be re-implemented with wgpu texture blits; original's SetDIBitsToDevice is an implementation detail, not a contract |
-| 4 | SetCapture/ReleaseCapture cross-window policy; mouse event structs with button class 1–3 + extended msgs | Pointer events with: press/release/move/wheel, x/y client coords, button index, modifiers, capture state | winit PointerEvent + `set_cursor_grab`/`set_ime`-free mouse capture; button-2/3 extended messages are app-level (c) — the original synthesized them in-process; modern: use native button events directly |
-| 5 | Focus-edge byte + broadcast custom 0x48F → app callback ("became visible/background"), consumed by tray logic | App-visible **window focus/visibility edge events** (per window + app-level) | winit Focused(bool) + Occluded events give the raw edges; the app-edge byte + callback is a small core-state machine to port (b) |
-| 6 | Two timer mechanisms: windowless callback timers (SetTimer 4th-arg) + windowed id-0 menu timeout | Core: `timer_create(cb, ms, one_shot)` returning a handle; menu auto-close as a core UI feature | (e) any thread-safe timer wheel; the original's SetTimer-NULL mechanics are an (a) detail. Menu timeout is (b) framework UI behavior to keep |
-| 7 | Appearance-owned cursors: %MSI 2bpp AND/XOR decode → CreateCursor, 20-slot cache, reset on skin install | Core owns cursor images (decoded bitmaps + hotspots); backend materializes them; cache invalidated on appearance install | wgpu cursor images (winit `set_cursor_image`) — decode logic is (b) and ports unchanged; cache is an (e) detail |
-| 8 | Clipboard = CF_UNICODETEXT set/get only | Core clipboard = text set/get (+ optional native passthrough) | (e) winit `Clipboard` (text) is sufficient; original had no rich formats (a) |
-| 9 | File drag-and-drop: OLE IDropTarget embedded per window, CF_HDROP, drop→open-file | Core: **drag-drop file-open event** (paths in) → app file-open path | winit `DroppedFile` events; the embedded-IDropTarget object model is an (a) detail. Open-on-drop is (c) app behavior |
-| 10 | Tray icon: Shell_NotifyIconW + min-to-tray (SW_HIDE) + context menu (Minimize/ToTray/ShowFolder/Exit/NewWindow) + restore-on-activate | Core: tray state (icon, menu) + minimize-to-tray policy hook; quit-decision callback (quitDecision: app may veto) | (e) tray crate (Win32 NID underneath); the quit-decision callback + g_quitFlag loop contract is (b) — port as an `on_exit_requested -> bool` hook |
-| 11 | OLE: OleInitialize(main), RegisterDragDrop per window, CoCreateInstance in-place view (app convenience) | **None required** for the backend contract (owner: no speculative contracts, D6) | (e) skip; the in-place-view object (CLSID_InPlaceFrame) is a legacy convenience — document, do not implement |
-| 12 | DDE server (service=exe basename, topics System/WWW_OpenURL) — **dormant via inverted condition** (§11.2) | **None** — do not port the DDE server | PROPOSED: drop (no DDE in modern Windows; the KDX peer intent, if revived, should use a local IPC protocol of the reimplementation's own design). Record the original's protocol shape (topic names, payload flow) as historical evidence in the cross-reference docs |
-| 13 | Thread bridge (PostThreadMessageW 0x4A0 + CS queue) — wired but never armed in this build | One main thread + completion marshalling (winit event-loop proxy) | (e) winit `run_on_updated_waker`/`proxy.send_event`; no custom thread in the modern backend (a: the original never even created threads in this build) |
-| 14 | Native MessageBoxA for all fatal errors; MessageBeep for hotkeys | Core fatal-error callback (message string) + optional beep | (e) native dialog (or winit-free native call) at the error boundary; keep as a thin (e) adapter |
-| 15 | WinMain CRT chain: osVersionCheck (Win95+) → lateApiResolve (7× GetProcAddress) → earlyInit (OleInitialize + DDE register + app callbacks) → appRun → message loop → shutdownApp(ExitProcess) | Startup = ordered init hooks + explicit shutdown; no OS-version gate needed | PROPOSED: keep the hook ordering (validate → resolve → init → run → shutdown) in the core; drop the Win95 gate and the late-API resolution (modern: static linking / no missing APIs) |
-| 16 | Window classes: per-instance unique names ("%sstdwinskbclass%s" / "%sstdwinclass%s"), two WndProcs, utility window as system bus | One core window class + an optional hidden "bus" window only if a backend needs it (none do — the side channel of row 1 replaces it) | (e) single winit window class; the two-class design (a/b) collapses: all its duties are either core side-channel (row 1), tray (row 10), or menu-timer (row 6) |
+| 1 | Dual-mode pump: blocking GetMessageW + non-blocking PeekMessageW while deferred-task queue non-empty; post-dispatch custom-message side channel (0x312/0x48F/0x496/0x4A0) | **REVISE.** Each backend owns its native event-loop integration. The framework may require deferred work, wakeups, and event delivery — but the original Windows-specific loop (dual-mode pump, custom-message side channel) is **not ported into `haxial-core`**, and backends are **not required to reproduce the original dual-mode pump**. | (a)/(b) historical loop logic = reference only. haxial-win32 owns its Win32 message pump (C3); haxial-winit owns the winit event loop. The original's side-channel messages are historical, not a contract. |
+| 2 | No TranslateMessage; ToUnicode-based char conversion with dead-key pairs; 256-entry VK→keyCode table (§9.4) | **ACCEPT WITH QUALIFICATIONS.** Distinguish: physical key identity, logical key identity, text input, modifier state, repeat state, timestamps where justified. **Do not use Windows VK codes as the canonical platform-independent key identity.** Preserve the historical 256-entry VK table as compatibility evidence. Do not assume the historical key codes were necessarily application-only — distinguish framework-level key semantics from application shortcut policy. | VK table = (a) historical conversion evidence; g_vkToKeyCode may inform (b) framework key semantics and (c) app shortcut policy — the split is decided during S3.1/S3.3, not fixed here. |
+| 3 | 32bpp top-down DIB blit as the only native output primitive; per-blit GetDC/ReleaseDC or paint HDC | **REVISE.** The original's single native presentation primitive does **not** establish a single texture-blit operation as the modern renderer contract. Preserve **D13's three-layer distinction**: (1) fundamental backend rendering primitives, (2) shared backend-independent composition algorithms, (3) optional accelerated operations. Separate **surface presentation** from **drawing operations**. Do not force wgpu through CPU DIB buffers. Do not freeze the rendering contract in this pass. | (a) SetDIBitsToDevice = implementation detail; the recovered composition arithmetic (S2 doc 22) feeds layer 2. |
+| 4 | SetCapture/ReleaseCapture cross-window policy; pointer event structs (press/release/move/wheel, btn 1–3, extended msgs) | **ACCEPT WITH QUALIFICATIONS.** Platform-neutral pointer events + capture semantics. Distinguish: pointer capture, cursor confinement, cursor locking, relative pointer input, ordinary pointer movement. **Do not equate Win32 SetCapture with winit cursor-grab modes.** Document platform capability differences; leave exact implementation to the appropriate backend. | (a) SetCapture policy historical; (b) capture-state semantics for the event contract; (e)/(S3.5) platform-specific realization. |
+| 5 | Focus-edge byte (0x4662A6) + broadcast custom 0x48F → app callback ("became visible/background"), consumed by tray logic | **ACCEPT WITH QUALIFICATIONS.** Keep separate: native window focus, application activation, window visibility, occlusion, internal widget focus — related but **not interchangeable**. High-level widget focus remains a **UI** responsibility (`haxial-ui`). | (a) edge byte + 0x48F historical; (b) focus/visibility edge events may enter the backend-independent contract; (d)/(ui) widget focus in haxial-ui. |
+| 6 | Two timer mechanisms: windowless callback timers (SetTimer 4th arg, invoked via DispatchMessage — §10.1 corrected) + windowed id-0 menu timeout | **ACCEPT CONCEPTUALLY.** Timer scheduling and cancellation are justified capabilities. **Do not freeze** an exact API (e.g. `timer_create(cb, ms, one_shot)`); do not require a thread-safe timer wheel without demonstrated need. Native timer integration belongs to the **backend**; menu-timeout behavior belongs to the **UI framework**. | (a) SetTimer/KillTimer mechanics historical; (b) menu auto-close is framework UI behavior; (e) backend timer integration. |
+| 7 | Appearance-owned cursors: %MSI 2bpp AND/XOR decode → CreateCursor, 20-slot cache, reset on skin install (semantics corrected §10.2) | **REVISE OWNERSHIP.** Legacy cursor resource parsing → `haxial-compat`. Modern appearance-dependent cursor definitions → appearance resources in `haxial-ui`. Minimal shared cursor descriptors / semantic identities may belong in `haxial-core` where justified. Native cursor materialization, handles, and caches → the **backend**. Appearance invalidation orchestrated by the UI. Do not move complete appearance-owned resource models into core. | Five-way ownership per D11: legacy parse (compat) / modern definition (ui) / backend handles (win32) / invalidation (ui). |
+| 8 | Clipboard: CF_UNICODETEXT set/get + CF_BITMAP DIB pair (§11.1, S3.0a.1) | **ACCEPT TEXT SUPPORT AS A CAPABILITY.** Text clipboard operations are justified by the historical framework; the bitmap half is historical evidence, not a required capability. Exact contract and implementation timing remain subject to practical needs. **Do not assert that winit itself supplies a clipboard API without verification.** | (a) format set historical; (d) text set/get capability when needed; (e) backend realization. |
+| 9 | File drag-and-drop: OLE IDropTarget embedded per window, CF_HDROP, drop → fileOpen | **ACCEPT GENERIC FILE-DROP EVENTS.** A platform adapter may deliver dropped paths; **opening those files is application behavior.** Do not make AppearanceEdit's file-open action part of the backend contract. | (a) IDropTarget object model historical; (d) dropped-paths event; (c) open-on-drop is app behavior (haxial-appearanceedit). |
+| 10 | Tray icon: Shell_NotifyIconW + min-to-tray (SW_HIDE) + context menu (Minimize/ToTray/ShowFolder/Exit/NewWindow) + restore-on-activate | **DEFER.** System tray integration and minimize-to-tray policy are **not mandatory initial-S3 requirements**. Do not introduce tray dependencies or contracts merely because the original contains tray support. A general application **exit-request mechanism** may be justified independently (the original's quit-decision callback is evidence for it). | (a)/(c) tray historical + app-specific; (d) optional exit-request hook only if/when justified. |
+| 11 | OLE: OleInitialize(main), RegisterDragDrop per window, CoCreateInstance = **CLSID_ShellLink resolver** (§11.3, S3.0a.1 corrected — was misidentified as an OLE in-place view) | **EXCLUDE LEGACY OLE VIEW FUNCTIONALITY.** Do not implement the original in-place-view convenience (now re-identified as a .lnk path resolver — the exclusion stands with the corrected historical identity). Distinguish this from native Win32 OLE APIs, which may be appropriate **implementation mechanisms** for file drag-and-drop inside the Win32 backend. | The exclusion is about legacy *functionality*, not a blanket prohibition on OLE APIs in (e). |
+| 12 | DDE server (service = exe basename; topics "System"/"WWW_OpenURL") — registration attempted after successful init under handle-dependent conditions (§11.2, S3.0a.1 corrected — was mischaracterized as "dormant via inverted condition") | **EXCLUDE FROM INITIAL S3.** Correct the historical interpretation per C1 (§11.2). Do not implement the DDE server; do not introduce replacement IPC infrastructure, KDX protocol integration, or a modern DDE server. Record the original's protocol shape as historical evidence. **Note:** legacy DDE support exists in Windows; the decision not to implement it is a scope decision, not a platform-availability statement. | (a)/(c) historical; cross-reference docs retain the protocol shape. |
+| 13 | Thread bridge (PostThreadMessageW 0x4A0 + CS queue) — fully wired; no direct writers of enable/tid found in .text; source thread unverified (§11.5, S3.0a.1 re-framed) | **DEFER UNTIL JUSTIFIED.** Do not introduce a mandatory completion-marshalling service or thread bridge based on the original's partially understood mechanism. A minimal backend wakeup / event-posting capability may be introduced when demonstrated necessary. No speculative threading infrastructure. | (a) bridge mechanics historical; (e) capability only on demonstrated need. |
+| 14 | Native MessageBoxA for all fatal errors; MessageBeep for hotkeys | **REVISE.** Use appropriate Rust error propagation and application-boundary error handling. Native fatal-error dialogs may be appropriate application/backend implementation details. **Do not** introduce a mandatory core fatal-error callback merely because the original uses MessageBoxA. **Remove the proposed optional beep contract** — D8 explicitly defers audible UI feedback and audio infrastructure indefinitely. | (a) MessageBoxA historical; modern error handling per Rust idiom (no (d) beep). |
+| 15 | WinMain CRT chain: osVersionCheck (Win95+) → lateApiResolve (7× GetProcAddress) → earlyInit (OleInitialize + DDE register + app callbacks) → appRun → message loop → shutdownApp(ExitProcess) | **ACCEPT CONCEPTUALLY.** Explicit lifecycle and reliable cleanup are justified. **Do not** require the original Win95 version gate, dynamic API resolution, or the exact startup-hook sequence. Modern lifecycle ordering must follow actual implementation requirements. | (a) era-specific compatibility chain; (d) ordered init + explicit shutdown. |
+| 16 | Window classes: fixed literal wide names `%%stdwintskbclass%%` / `%%stdwinclass%%` (§6.1, S3.0a.1), two WndProcs, utility window as system bus | **REVISE.** Win32 window classes, WndProcs, and the hidden utility window are **backend implementation details** (haxial-win32). Do not introduce a platform-independent native-window-class abstraction. **Do not assert that no backend requires a hidden utility window** — determine that during backend implementation. | (a)/(b) two-class + utility-bus design historical; (e) haxial-win32 detail. The S3.0a row's "per-instance unique names" premise was wrong (S3.0a.1). |
 
 ### 14.1 What the modern haxial-win32 backend does NOT need to do
 
-- No message pump re-implementation (winit owns the pump; the
-  dual-mode/deferred logic becomes UserEvents).
-- No GDI text, no GDI drawing (the original had none in the skin path).
-- No DDE, no OLE in-place views, no CreateThread, no GDI font APIs.
-- No HWND/HDC in any backend-independent signature (owner constraint,
-  S3.0a): HWND/HDC remain inside the (e) layer; the core sees only
-  window ids, rects, events, and blit calls.
+[S3.0a.1 rewrite: the S3.0a text implied winit owns the Win32
+backend's pump — that contradicts the owner-approved architecture (C3)
+and is retracted.]
 
-### 14.2 S3.1–S3.5 readiness (from this audit)
+- **haxial-win32 is an independent native Win32 backend** (owner-
+  approved architecture): it uses Microsoft's `windows` crate, depends
+  on `haxial-core`, and owns its own native window creation/destruction,
+  Win32 message pump, WndProc integration, native message translation,
+  native surface presentation, and native handle lifetimes. It does
+  **not** depend on `haxial-winit`, `haxial-wgpu`, or `haxial-ui`.
+- No DDE server or substitute IPC (out of initial S3 scope; §11.2,
+  row 12).
+- No legacy OLE view/ShellLink-consumption functionality (excluded,
+  row 11; native OLE APIs remain available as implementation
+  mechanisms for file DnD in the Win32 backend).
+- No CreateThread / speculative threading (deferred until justified,
+  row 13).
+- No GDI text, no GDI drawing primitives (the original's skin path had
+  none — §8).
+- No audio / beep (D8 defers indefinitely; row 14). No Win95 version
+  gate, no dynamic API resolution (row 15). No system tray in initial
+  scope (deferred; row 10).
+- No HWND/HDC/WPARAM/LPARAM in any backend-independent signature (owner
+  constraint, S3.0a): those remain in the (e) layer; haxial-core sees
+  only window ids, rects, events, and rendering operations.
 
-- **S3.1 (core geometry + events)**: unblocked. Event models fully
-  specified (§9), geometry functions §6.3, no platform dependency.
-- **S3.2 (appearance install pipeline)**: unblocked. Post-install steps
-  confirmed: winMetricsResync + cursorCacheReset (IAT-verified, S2) —
-  modern: `install()` = decode → validate → swap → invalidate cursors
-  + resync metrics (row 7).
-- **S3.3 (widgets/painters)**: unblocked. Presentation = blit (§8);
-  all painters already decoded (S2).
-- **S3.4 (win32 backend)**: unblocked by this doc. The (e) column of
-  §14 is the implementation checklist; the import inventory
-  (imports.json) is the API-surface ceiling — 113 APIs, of which the
-  modern backend touches roughly: window class/creation, message
-  forwarding (via winit's own pump), DIB blit (or wgpu), cursor,
-  clipboard, tray, DnD, timers (winit idle), error dialog. WINMM and
-  WSOCK32 descriptors were empty build artifacts — **no audio/network
-  in the original** (no speculative contracts needed; owner constraint
-  satisfied).
-- **S3.5 (editor app)**: unblocked. App-behavior inventory complete
-  (rows 5/9/10/12/14/15; menu items, hotkeys, DnD-open, tray, first-run
-  open).
+### 14.2 S3.1–S3.5 mapping (authoritative sequence — S3.0a.1 correction)
+
+[S3.0a.1: S3.0a's §14.2 assigned responsibilities to the wrong
+milestones (e.g. "S3.2 (appearance install pipeline)", "S3.4 (win32
+backend)"). The authoritative sequence per
+docs/architecture/s3-implementation-roadmap.md is used below; that file
+is unchanged by this correction.]
+
+- **S3.1 — foundation and resource compatibility** (`haxial-core`,
+  `haxial-compat`, `haxial-font`): unblocked by this audit — event
+  models fully specified (§9), geometry functions §6.3, no platform
+  dependency. Legacy cursor resource parsing and legacy .fnt/.hap
+  parsing remain haxial-compat responsibilities (rows 7–8 context). The
+  framework-level vs app-level key-code split (row 2) is decided here.
+- **S3.2 — Win32 rendering reference** (`haxial-win32`): unblocked by
+  this doc. The (e)-layer rows of §14 are the implementation
+  checklist; presentation model (§8), window lifecycle (§6), message
+  dispatch (§7), timers (§10.1), cursors (§10.2) are fully specified.
+  The import inventory (imports.json) is a **historical reference, not
+  a ceiling** on the APIs a modern implementation may use (S3.0a.1
+  correction of "API-surface ceiling").
+- **S3.3 — UI framework and initial widgets** (`haxial-ui`): unblocked.
+  Presentation = blit (§8); all painters decoded (S2); modern
+  appearance-dependent cursor definitions and appearance invalidation
+  live here (rows 5, 7); the deferred `appEventDispatch` decode (§15)
+  is relevant to its event routing but is not an S3.3 requirement.
+- **S3.4 — AppearanceEdit preview validation application**
+  (`haxial-appearanceedit`): unblocked. App-behavior inventory
+  complete (rows 5/9/10/12/14/15 context; menu items, hotkeys,
+  DnD-open, first-run open).
+- **S3.5 — cross-platform backends** (`haxial-winit`, `haxial-wgpu`):
+  unblocked by this audit insofar as it is platform-neutral. The
+  original's Win32 loop/input/presentation are **reference behavior**,
+  not requirements to port (row 1). The original image contained no
+  audio or network APIs (empty WINMM/WSOCK32 descriptors) — no
+  speculative contracts for those (owner constraint satisfied).
+
+**Deferred research items (not requirements of any S3.x milestone):**
+DDE topic strings vs the documented KDX protocol (including the
+DdeNameServiceW hszTopic=NULL advertisement topology); appEventDispatch
+body; app key-command/accelerator decode (FUN_0044AD80 / FUN_00447010);
+posters of the 0x203–0x209 extended mouse messages; thread-bridge
+writers; IShellLinkW slot-19 argument split. [S3.0a.1: S3.0a labeled
+some of these "S3.1 candidate" / "S3.5 candidate" — they are
+reclassified as deferred research, not milestone assignments.]
+
+### 14.3 Integrated platform-integration readiness matrix (S3.0a.1, C7)
+
+Classifications: **READY** / **PARTIAL — NONBLOCKING** /
+**READY WITH IMPLEMENTATION-TIME VALIDATION** /
+**OUTSIDE INITIAL S3 SCOPE** / **DEFERRED** / **NOT PRESENT IN
+INVESTIGATED BUILD**.
+
+These are **static-analysis readiness** classifications (this audit).
+Rust implementation readiness = what S3.1/S3.2 implementers can rely
+on without further RE; **Windows runtime validation** and **screenshot/
+behavioral validation** remain required per the roadmap (no runtime
+capture in this study; S3.2/S3.4 are where they occur). The import
+inventory is a historical reference, not a ceiling.
+
+| # | Area | Classification | Basis (evidence) | Validation still required |
+|---|---|---|---|---|
+| 1 | Application lifecycle | READY | §5.1 full chain entry→WinMain→earlyInit→appRun→loop→shutdownApp, code-CONFIRMED | Rust impl + Windows runtime at S3.2; screenshot validation at S3.4 |
+| 2 | Message loop | READY | §5.2 dual-mode pump + custom-message side channel, disassembly-verified | Runtime at S3.2 (backend owns its own loop; original logic is reference only — row 1) |
+| 3 | Window creation/destruction | READY | §6.1/6.2 windowCtor/nodeDestroy + class registration, code-CONFIRMED | Runtime at S3.2 |
+| 4 | Window geometry | READY | §6.3 placement functions + frame-metric cache, code-CONFIRMED | Runtime at S3.2 (frame metrics are system-dependent) |
+| 5 | Native message dispatch | READY | §7.1/7.3 full dispatch matrices for both WndProcs | Runtime at S3.2 |
+| 6 | Presentation | READY WITH IMPLEMENTATION-TIME VALIDATION | §8 DIB blit path CONFIRMED (SetDIBitsToDevice, 32bpp top-down); composition arithmetic S2 doc 22 | S3.2 maps to native surface presentation (row 3, D13); build-time verification |
+| 7 | Invalidation | READY | hbrBackground=NULL + InvalidateRect bErase=FALSE discipline + winMetricsResync, code-CONFIRMED | Runtime at S3.2 |
+| 8 | Repaint scheduling | READY | §7.1 0x48E deferred repaint + dirty-rect union protocol, code-CONFIRMED | Runtime at S3.2 |
+| 9 | Pointer input | READY | §9.3 pointerEventConvert fully decoded; extended-message posters unresolved but not required (modern: native button events — row 4) | Runtime at S3.2/S3.4 |
+| 10 | Keyboard input | READY | §9.2 keyEventConvert + full 256-entry VK table, code-CONFIRMED | Runtime at S3.2 (layout behavior via ToUnicode) |
+| 11 | Text input | READY | §9.1/9.2 ToUnicode path, no TranslateMessage, dead-key pairs, code-CONFIRMED | Runtime at S3.2 (dead-key behavior) |
+| 12 | Focus and activation | PARTIAL — NONBLOCKING | Focus edges + 0x48F broadcast + edge-state byte, code-CONFIRMED; `windowActivateUpdate` body not decoded (open item 7; cosmetic relevance) | Runtime at S3.2/S3.4; widget focus split decided in S3.3 (row 5) |
+| 13 | Pointer capture | READY | §9.5 SetCapture/ReleaseCapture policy, code-CONFIRMED | Runtime at S3.2 (capture semantics platform-specific — row 4) |
+| 14 | Timers | READY | §10.1 both mechanisms; DispatchMessage-mediated callback invocation (S3.0a.1 correction) | Runtime at S3.2 |
+| 15 | Cursors | READY WITH IMPLEMENTATION-TIME VALIDATION | §10.2 2bpp decode + corrected mask semantics (S3.0a.1); cache + install-time reset, code-CONFIRMED | Native cursor creation + visual check at S3.2 runtime |
+| 16 | Clipboard | PARTIAL — NONBLOCKING | CF_UNICODETEXT + CF_BITMAP DIB paths, code-CONFIRMED (S3.0a.1); no other formats observed in audited paths | Not required for initial S3 (row 8: capability when justified) |
+| 17 | File drops | READY | §11.3 DnD drop = file-open, code-CONFIRMED | Runtime at S3.2/S3.4 |
+| 18 | Platform metrics | READY | GetSystemMetrics + dynamic Monitor*/EnumDisplay* set + frame-metric cache, code-CONFIRMED | Runtime at S3.2 (DPI behavior) |
+| 19 | Native resource ownership | PARTIAL — NONBLOCKING | §12 qualified verdict: audited paths balanced; static audit only; process-lifetime non-teardown documented | Runtime long-running-handle verification at S3.2 |
+| 20 | Error handling | READY | §5.1 fatal path (pre-loop dialog + in-loop MessageBoxA), code-CONFIRMED | Modern: Rust error propagation (row 14) |
+| 21 | Backend-independent event contract | READY | haxKeyEvent/haxPointerEvent fully specified (§9.2/9.3, Ghidra-applied); contract kept minimal (C3) | Shape settled during S3.1/S3.2 on practical needs (no premature freezing, D5) |
+
+Out-of-scope rows (not counted in the 21): **DDE** — OUTSIDE INITIAL
+S3 SCOPE (historical interpretation corrected, §11.2; row 12).
+**Legacy OLE view functionality** — OUTSIDE INITIAL S3 SCOPE (row 11).
+**Thread marshalling** — OUTSIDE INITIAL S3 SCOPE (deferred until
+justified; row 13). **System tray** — DEFERRED (out of initial S3;
+row 10). **Audio/beep** — OUTSIDE INITIAL S3 SCOPE (D8 defers
+indefinitely; row 14) and NOT PRESENT IN INVESTIGATED BUILD (no wave
+APIs; W1). **App-created threads** — NOT PRESENT IN INVESTIGATED
+BUILD (no CreateThread import; W1).
+
+**SLDR thumb-position discrepancy:** preserved as an independent
+historical rendering blocker per owner directive (docs 17/19/23/26).
+It is a rendering-semantics issue, not a platform-integration item, and
+does not affect the classifications above; it remains open.
 
 ## 15. Evidence gaps and preserved open items
 
@@ -1047,38 +1260,126 @@ constraint: no new D-numbers; these feed the owner review of D12–D16).
    (byte-verified), yet the v1 screenshot shows a mid-track thumb the
    code cannot produce for value ≤ 100. Resolution path unchanged:
    runtime capture of the original or a second build. This audit did
-   not touch SLDR rendering.
+   not touch SLDR rendering. Carried in the readiness matrix as an
+   independent historical rendering blocker (§14.3).
 2. `appEventDispatch` (0x43BB90) full decode — the styleCtx +0x10/14
-   sink (key-tail events, New Window requests). S3.1 candidate; its
-   inputs are fully specified (§7.2, §11.2) even though its body is not
-   yet decoded.
+   sink (key-tail events, New Window requests; DDE-pending command
+   routing, if the DDE path is live at runtime — §11.2). **Deferred
+   research** [S3.0a.1: S3.0a labeled this "S3.1 candidate" —
+   reclassified; it is not an S3.1 requirement, but is relevant to S3.3
+   event routing]. Its inputs are fully specified (§7.2, §11.2) even
+   though its body is not yet decoded.
 3. `FUN_0044ad80` (key-command dispatcher) and `FUN_00447010` (the
    40-entry accelerator set, id 0x77) — app-UI level; not
-   backend-critical. S3.5 candidate.
+   backend-critical. **Deferred research** [S3.0a.1: S3.0a labeled this
+   "S3.5 candidate" — reclassified; not an S3.5 requirement].
 4. Posters of the extended mouse messages 0x203–0x209 — in-process
    (PROBABLE menu/tray tracking layer); not found in the audited
-   PostMessageW set.
-5. `g_threadBridgeEnabled/Tid` writers — no direct stores in .text;
-   indirect-store or absent (dormant either way; §11.5).
-6. `FUN_0041cc50/0x41d0b0` clipboard pair format IDs — PROBABLE
-   CF_UNICODETEXT variant; not on a critical path.
+   PostMessageW set. **Deferred research** [S3.0a.1].
+5. `g_threadBridgeEnabled/Tid` writers — **no direct stores found in
+   .text** (S3.0a census). An indirect store or an absent arming path
+   cannot be excluded statically; the intended source thread and
+   runtime state are **unverified**. [S3.0a.1: S3.0a's "dormant either
+   way" conclusion re-framed per §11.5.] **Deferred research.**
+6. ~~`FUN_0041cc50/0x41d0b0` clipboard pair format IDs~~ — **RESOLVED
+   (S3.0a.1):** the pair is CF_BITMAP (8) with DIB payload (§11.1).
 7. `windowActivateUpdate` (0x40BE80) body — activate bookkeeping
-   (focus ring / state byte); decompile pending (S3.3 cosmetic).
-8. Provider-vtable globals 0x48D30C–41C (S2) — runtime-filled; unchanged.
-9. The DDE topic strings vs the documented KDX protocol — literal
-   comparison deferred to S3.1 (research/cross-reference follow-up).
+   (focus ring / state byte); decompile pending. **Deferred research**
+   [S3.0a.1: cosmetic relevance to S3.3 focus handling — not an S3.3
+   requirement].
+8. ~~Provider-vtable globals 0x48D30C–41C (S2)~~ — **SUPERSEDED
+   (S3.0a.1):** 0x48D30C–0x48D41C are **IAT entries** per the S1 IAT
+   correction (doc 13); the S3.0a "provider-vtable globals" wording in
+   §12/§15 is retracted as contradicting the established S1 record. No
+   open item.
+9. The DDE topic strings vs the documented KDX protocol — **deferred
+   research** [S3.0a.1: S3.0a said "deferred to S3.1" — reclassified;
+   not an S3.1 requirement]. Includes the advertisement topology
+   question: topic handles are created, but `DdeNameServiceW` is
+   called with `hszTopic = NULL` (§11.2). Cross-reference follow-up
+   when DDE/KDX comparison is scheduled.
+10. **NEW (S3.0a.1):** `IShellLinkW` slot-19 call in
+    `shellLinkResolvePath` (flag-gated): the binary's argument split
+    (0, 3) does not match the canonical `SetRelaunchInfo` signature
+    (single `pRelaunchInfo`); canonical vtable mapping recorded, arg
+    semantics unverified. Nonblocking (app-convenience path; excluded
+    from modern scope, row 11).
+11. **NEW (S3.0a.1):** DDE runtime liveness — whether the advertised
+    service (if advertisement succeeded at runtime) ever received
+    transactions; no runtime capture in this study (§11.2). Out of
+    initial S3 scope (row 12).
 
 ## 16. S3.0a close-out
 
 - Worklist W1–W12: **COMPLETE** (W10 enrichment: 31 function renames,
   35 global labels, 3 structures, 35 type applications, 8 prototypes,
-  22 comments — all read-back verified; project saved).
+  22 comments — all read-back verified; project saved). Then the
+  **S3.0a.1 correction pass** (see §16.1) superseded several findings
+  with corrected records; Ghidra enriched accordingly (project saved).
 - Deliverables: this doc; `data/win32/imports.json` (corrected);
   `data/win32/message-dispatch.json`, `resource-ownership.json`,
-  `event-translation.json` (written alongside); symbol-ledger entries
-  in doc 06; worklist checkpoint in `s30a-worklist.md`.
+  `event-translation.json` (written alongside; S3.0a.1 validation
+  notes in each); symbol-ledger entries in doc 06 (S3.0a + S3.0a.1
+  sections); worklist checkpoints in `s30a-worklist.md` (S3.0a CLOSE +
+  S3.0a.1 CORRECTION PASS).
 - No Rust code written, no final .hap format decisions, no binary
-  modifications, no D1–D16 renumbering (S3.0a constraints honored).
-- Next: **owner review** of this audit + D12–D16; then S3.1
-  implementation authorization (S3.0 gate per s3-implementation-roadmap.md).
+  modifications, no D1–D16 renumbering (S3.0a and S3.0a.1 constraints
+  honored).
+- Next: S3.1 implementation, upon owner approval (S3.0a.1 is the final
+  correction pass; the audit itself is complete and self-consistent).
+
+### 16.1 S3.0a.1 correction pass (2026-11-28)
+
+Per owner review, a bounded correction pass (S3.0a.1) was applied to
+this audit. Corrections (all marked [S3.0a.1] inline):
+
+1. **DDE initialization (C1):** retracted "inverted condition / dormant
+   / never advertised"; registration is attempted after successful
+   `DdeInitializeW` (returns 0 on success) under handle-dependent
+   conditions (§11.2); runtime liveness unverified. The "no DDE in
+   modern Windows" claim removed (row 12).
+2. **Timer dispatch (C2):** corrected the "callbacks never through the
+   message loop" claim; `DispatchMessageW` mediates windowless-timer
+   callback invocation (§10.1).
+3. **Cursor mask semantics (C2):** per-pixel code labels corrected to
+   standard monochrome semantics (§10.2); bit arithmetic preserved.
+4. **Clipboard (C2):** second pair resolved as CF_BITMAP DIB (§11.1);
+   "CF_UNICODETEXT only" retracted.
+5. **COM identity (C2):** 0x418AC0 is a **CLSID_ShellLink resolver**
+   (raw GUIDs re-verified at .rdata 0x45B0D8/0x45B0E8/0x45B0F8);
+   InPlaceFrame/IViewObject/IStream assignments retracted; function
+   renamed `shellLinkResolvePath` (§11.3; S3.0a's .text byte citation
+   was the unreliable path).
+6. **Thread bridge (C2):** "dormant" re-framed to "no discovered
+   direct writers; runtime unverified" (§11.5).
+7. **IAT classification (C2):** retracted "provider-vtable globals"
+   wording (contradicts the S1 IAT correction; §15 item 8).
+8. **Resource ownership (C2):** verdict qualified to audited paths
+   (§12).
+9. **Class names / utility window position (C10 consistency):** fixed
+   literal wide names `%%stdwintskbclass%%` / `%%stdwinclass%%` (raw
+   bytes); creation position (10000, 10000) decimal (§1/§6.1).
+10. **Architecture (C3/C4/C5):** §14 rewritten with owner
+    dispositions; the winit-owns-the-pump implication removed; the
+    unverified winit API names removed; haxial-win32 independence
+    stated (§14.1).
+11. **Milestones (C6):** §14.2 realigned to the authoritative
+    S3.1–S3.5 sequence; deferred research decoupled from milestone
+    requirements (§14.2, §15).
+12. **Readiness (C7):** new §14.3 integrated matrix with the required
+    classification levels and the four-dimension distinction.
+13. **Handoff (C8):** `s3-handoff.md` / `s3-implementation-roadmap.md`
+    updated — S3.0a/S3.0a.1 checkpoints, reference index (doc 28 +
+    `data/win32/`), doc 21 font-header wording, built-in-appearance
+    feasibility wording.
+14. **Cross-document consistency (C9/C10):** overview/06/07 and the
+    four `data/win32/*.json` inventories updated to the corrected
+    records (DDE status, cursor semantics, thread bridge, COM
+    identity, readiness references).
+
+Ghidra (S3.0a.1): 1 rename (`oleInPlaceViewCreate` →
+`shellLinkResolvePath`), 1 prototype (4 named parameters), 7 comment
+corrections — all read-back verified; project saved to
+/Users/schala/Documents/haxial.gpr. Correction history preserved in
+doc 06 (S3.0a.1 section).
 

@@ -360,30 +360,49 @@ closure matrix and implementation-readiness assessment.
 
 S3.0a (Win32 platform integration audit) closed with 8 open questions
 resolved (doc 28 §15 / s30a-worklist disposition list) and the following
-**nonblocking** items carried forward:
+**nonblocking** items carried forward. [S3.0a.1: the milestone labels
+below ("S3.1 candidate", "S3.5 candidate", "S3.1 cross-reference") are
+reclassified as **deferred research** — they are not requirements of any
+S3.x milestone (doc 28 §14.2/§15); item 5 is now RESOLVED.]
 
 1. **appEventDispatch** (0x43BB90, styleCtx +0x10/14 sink) — body not
    decoded; inputs fully specified (key-tail 0x30B blocks, New Window
-   requests). S3.1 candidate. (Was S2 deferred census item — now
+   requests; DDE-pending command routing if the DDE path is live at
+   runtime). Deferred research (relevant to S3.3 event routing; not an
+   S3.3 requirement). (Was S2 deferred census item — now
    context-complete.)
 2. **FUN_0044AD80 / FUN_00447010** — key-command dispatcher + 40-entry
    accelerator set (id 0x77); app-UI level, not backend-critical.
-   S3.5 candidate.
+   Deferred research.
 3. **Posters of extended mouse messages 0x203–0x209** — in-process,
    PROBABLE menu/tray tracking layer; not found in the audited
-   PostMessageW set.
-4. **g_threadBridgeEnabled/Tid writers** — no direct stores in .text;
-   indirect or absent (dormant either way).
-5. **FUN_0041CC50/0x41D0B0** — second clipboard pair format IDs
-   (PROBABLE CF_UNICODETEXT variant).
+   PostMessageW set. Deferred research.
+4. **g_threadBridgeEnabled/Tid writers** — no **discovered** direct
+   stores in .text (S3.0a census); an indirect store or an absent
+   arming path cannot be excluded statically; runtime state
+   **unverified**. [S3.0a.1: S3.0a's "dormant either way" conclusion
+   re-framed; doc 28 §11.5.] Deferred research.
+5. ~~**FUN_0041CC50/0x41D0B0** — second clipboard pair format IDs~~ —
+   **RESOLVED (S3.0a.1):** CF_BITMAP (8) with DIB payload (doc 28
+   §11.1).
 6. **windowActivateUpdate** (0x40BE80) body — activate bookkeeping.
+   Deferred research (cosmetic relevance to S3.3 focus handling; not an
+   S3.3 requirement).
 7. **DDE topic strings vs documented KDX protocol** — direct literal
-   comparison (S3.1 cross-reference follow-up; the strings are literals
-   in the binary).
+   comparison, plus the advertisement-topology question (topic handles
+   created, but DdeNameServiceW called with hszTopic = NULL; doc 28
+   §11.2). Deferred research (the strings are literals in the binary).
 8. **lateApiResolve** (0x40AB40) — the 7 GetProcAddress targets not
    individually extracted (startup-chain resolver; no backend impact).
+   Deferred research.
 9. `FUN_0040D1C0` (second SetCapture/ReleaseCapture pair) — drag-session
-   helper details (S2-adjacent).
+   helper details (S2-adjacent). Deferred research.
+10. **NEW (S3.0a.1):** IShellLinkW slot-19 argument semantics in
+    `shellLinkResolvePath` (binary arg split (0, 3) vs canonical
+    SetRelaunchInfo; nonblocking — app-convenience path, excluded from
+    modern scope, doc 28 §11.3/§15).
+11. **NEW (S3.0a.1):** DDE runtime liveness — no runtime capture in this
+    study (doc 28 §11.2/§15). Out of initial S3 scope.
 
 **PRESERVED OPEN (owner directive, unchanged by S3.0a): the SLDR
 thumb-position render-formula discrepancy** (max/value code-CONFIRMED

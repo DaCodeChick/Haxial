@@ -14,7 +14,7 @@
         {"msg": "0x312", "name": "custom: token callback", "handler": "tokenCallbackRun (0x40F7C0, wParam=token)", "note": "linked list 0x46661C; item {next,key,cb,ctx,data}; linear search; cb(ctx, item, data)"},
         {"msg": "0x48F", "name": "custom: app focus edge (broadcast, posted with hwnd=NULL)", "handler": "edgeCallbackDeliver (0x40BC70)", "note": "posters: WndProc2 WM_KILLFOCUS/WM_ACTIVATE, trayToggle; byte 0x4662A6 vs last 0x4662A7; cb(ctx, state==0)"},
         {"msg": "0x496", "name": "custom: drain + flush", "handler": "inline: PeekMessageW+DispatchMessageW one msg (inner cases 0x12/0x312/0x48F/0x4A0) then deferredEventFlush (0x41BA70)", "note": "flushes 0x4668D8 list; method(arg, item, 0x21) constant event code 0x21"},
-        {"msg": "0x4A0", "name": "custom: thread handoff", "handler": "threadBridgeDrain (0x44B460)", "note": "posted by threadBridgePost via PostThreadMessageW(g_threadBridgeTid, 0x4A0); runs queued 4-arg callbacks on main thread; bridge DORMANT in this build (no writers of 0x47A5C0/0x47A5C4)"}
+        {"msg": "0x4A0", "name": "custom: thread handoff", "handler": "threadBridgeDrain (0x44B460)", "note": "posted by threadBridgePost via PostThreadMessageW(g_threadBridgeTid, 0x4A0); runs queued 4-arg callbacks on main thread. S3.0a.1: no DISCOVERED direct writers of 0x47A5C0/0x47A5C4 in .text; indirect stores or absent arming cannot be excluded statically; runtime state unverified (doc 28 §11.5)"}
       ],
       "correction_note": "an intermediate S3.0a misread of the ladder (independent compares yielding 0x18F/0x19/0x1C/0x23) was retracted on 2026-11-28; the S2 ledger values 0x12/0x312/0x48F/0x496/0x4A0 are CONFIRMED"
     }
@@ -79,5 +79,6 @@
     {"value": "0x313", "scope": "WndProc1", "name": "app context menu"},
     {"value": "0x207", "scope": "WndProc1", "name": "utility reposition"},
     {"value": "0x203-0x209", "scope": "WndProc2", "name": "extended button press/release (framework-synthesized; posters pending)"}
-  ]
+  ],
+  "s30a1_note": "S3.0a.1 correction pass (2026-11-28): 0x4A0 thread-bridge note corrected (dormant -> no discovered direct writers; runtime unverified, doc 28 §11.5). S2-confirmed ladder values 0x12/0x312/0x48F/0x496/0x4A0 stand."
 }

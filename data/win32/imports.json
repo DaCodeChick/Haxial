@@ -2580,6 +2580,14 @@
     "DdeCreateStringHandleW",
     "DdeNameService"
    ]
+  },
+  {
+   "date": "2026-11-28",
+   "what": "Interpretation correction (S3.0a.1): the CoCreateInstance consumer at 0x418AC0 was re-identified as a CLSID_ShellLink resolver (raw GUIDs re-verified in .rdata 0x45B0D8/0x45B0E8/0x45B0F8). S3.0a's InPlaceFrame/IViewObject/IStream assignments are retracted (its .text byte citation at 0x418B00 was the unreliable path). Call-site attribution of all imports is unchanged. See doc 28 §11.3.",
+   "apis": [
+    "CoCreateInstance",
+    "IUnknown_QueryInterface"
+   ]
   }
  ]
 }

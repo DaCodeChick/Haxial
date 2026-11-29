@@ -261,13 +261,22 @@ flags, size u32BE, offset u32BE) record, binary-searched; NOT an eight-char stri
   complete input event model (ToUnicode-based key conversion with full
   256-entry VK→keyCode table; pointer events with extended button
   messages); two timer mechanisms (windowless callback timers + windowed
-  menu timeout); appearance-owned 2bpp cursor cache; CF_UNICODETEXT-only
-  clipboard; drag-and-drop = file open; **DDE server found DORMANT**
-  (advertise gated on an inverted condition — disasm-verified); thread
-  bridge wired but never armed; OLE in-place-view convenience
-  (CLSID_InPlaceFrame). 31 function renames + 35 data labels + 3
-  structures + 35 type applications + 8 prototypes + 22 comments
-  (all read-back verified; project saved). Deliverables: doc 28,
-  data/win32/*.json (4), doc 06 S3.0a ledger section. S3.1–S3.5
-  readiness: all unblocked (doc 28 §14.2). SLDR thumb discrepancy
-  PRESERVED OPEN (owner directive, untouched).
+  menu timeout; windowless timer callbacks are invoked via
+  DispatchMessage [S3.0a.1]; appearance-owned 2bpp cursor cache
+  (standard monochrome mask semantics [S3.0a.1]); clipboard =
+  CF_UNICODETEXT + CF_BITMAP DIB pair [S3.0a.1]; drag-and-drop = file
+  open; **DDE server: registration attempted after successful
+  DdeInitializeW under handle-dependent conditions; runtime state
+  unverified** [S3.0a.1 — S3.0a's "DORMANT / inverted condition" record
+  retracted, doc 28 §11.2]; thread bridge wired, no discovered direct
+  writers [S3.0a.1 — "never armed" re-framed, doc 28 §11.5]; 0x418AC0
+  = **CLSID_ShellLink resolver** [S3.0a.1 — S3.0a's "OLE in-place view
+  (CLSID_InPlaceFrame)" retracted, doc 28 §11.3]. 31 function renames +
+  35 data labels + 3 structures + 35 type applications + 8 prototypes +
+  22 comments (all read-back verified; project saved); S3.0a.1 adds 1
+  rename + 1 prototype + 7 comment corrections (doc 28 §16.1).
+  Deliverables: doc 28 (as corrected by S3.0a.1), data/win32/*.json (4,
+  as corrected), doc 06 S3.0a + S3.0a.1 ledger sections. S3.1–S3.5
+  readiness: all unblocked, with §14.3 readiness classifications
+  (doc 28, as corrected by S3.0a.1). SLDR thumb discrepancy PRESERVED
+  OPEN (owner directive, untouched).

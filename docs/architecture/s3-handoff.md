@@ -1,10 +1,15 @@
 # S3 Implementation Handoff
 
 Created: **S3.0** (2026-11-28, documentation-only architecture
-reconciliation). This document allows a separate implementation effort to
-begin S3 without the researcher's conversational context. It references
-authoritative research sections and summarizes implementation constraints;
-it does **not** duplicate research specifications.
+reconciliation). Updated: **S3.0a.1** (2026-11-28) — S3.0a/S3.0a.1
+checkpoints added (§3), reference index extended (doc 28 +
+`data/win32/`, §4), S3.1 built-in-appearance feasibility wording
+corrected (§10), S3.0a.1 correction record noted (§12), platform-service
+exclusions added (§13). This document allows a separate implementation
+effort to begin S3 without the researcher's conversational context. It
+references authoritative research sections and summarizes
+implementation constraints; it does **not** duplicate research
+specifications.
 
 Research documents remain the **authoritative historical evidence**.
 Implementation decisions that intentionally differ from the original must
@@ -35,14 +40,29 @@ term; +0x34 pointer/count), 1 OPEN explicitly out of initial scope
 (111 `.hap` + 11 `.fnt`) fully parsed and cross-checked. The single
 implementation-blocking item is the **SLDR thumb-position formula** (§12).
 
+[S3.0a.1: the S2 verdict is unchanged. The subsequent S3.0a Win32
+platform-integration audit (doc 28) and its S3.0a.1 correction pass
+(corrected in place; doc 28 §16.1) add the platform-layer evidence base
+for S3.2 and correct several S3.0a audit records (DDE semantics, COM
+identity at 0x418AC0, cursor mask labels, clipboard format set, thread-
+bridge status, class names/position). None of these corrections touches
+the S2 record or the SLDR item.]
+
 ## 3. Current repository state
 
 - Repository: this workspace; git branch `main`.
-- At S3.0 completion: HEAD carries the S2 final commit
+- At S3.0 completion: HEAD carried the S2 final commit
   (`bb5f1cc`, "S2 CLOSED") plus the S3.0 documentation commit (this
   handoff, the roadmap, and the reconciled `rust-workspace.md`).
-  Working tree clean; no Rust code, no Cargo manifests, no crate
-  scaffolding exist anywhere in the tree.
+- At S3.0a completion: `9525ff4` ("S3.0a: Win32 platform integration
+  audit (documentation + data only)") — doc 28, `data/win32/` (4
+  inventories), doc 06 S3.0a ledger section, `tools/research/` additions
+  (`pe_imports.py`, `build_imports.py`).
+- At S3.0a.1 completion: the S3.0a.1 correction commit (this handoff,
+  roadmap, doc 28 corrected in place with [S3.0a.1] markers, docs
+  00/06/07, `s30a-worklist.md`, and the four `data/win32/*.json`
+  inventories updated + validated). Working tree clean; no Rust code, no
+  Cargo manifests, no crate scaffolding exist anywhere in the tree.
 - Research: `research/appearance-edit/` (docs 00–27 + worklists),
   `research/fonts/`, `research/cross-reference/` (openkdx/kdx —
   read-only secondary evidence).
@@ -52,11 +72,18 @@ implementation-blocking item is the **SLDR thumb-position formula** (§12).
   `refs/screenshots/appearance-edit/` (validation baseline screenshots).
 - Machine-readable data: `data/parts/part_sets.json` (exact part-index
   sets: 115 code-referenced, 110/142 verified, 32 unverified, 5
-  referenced-unpopulated).
+  referenced-unpopulated); `data/win32/` [S3.0a.1: as corrected] —
+  `imports.json` (113 imports, 7 DLL descriptors, call-site inventory +
+  corrections[]), `message-dispatch.json` (loop switch, both WndProc
+  matrices, 9 custom messages), `resource-ownership.json` (15 rows +
+  qualified verdict + s30a1_corrections[]), `event-translation.json`
+  (haxKeyEvent/haxPointerEvent layouts + 116-entry VK→keyCode table).
 - Validation tooling: `tools/research/*.py` (Python 3; run via `uv`):
   `hap_inspect.py`, `cstat.py`, `field2.py`, `part_map.py`,
   `part_sets.py`, `fnt_inspect.py`, `geo_check.py`, `sbar_check.py`,
-  `mnu_walk.py`, `vuu_walk.py`, `hap_inventory.py`.
+  `mnu_walk.py`, `vuu_walk.py`, `hap_inventory.py`,
+  `pe_imports.py`, `build_imports.py` [S3.0a.1: PE import parsing +
+  inventory build].
 - Ghidra project: `/Users/schala/Documents/haxial.gpr`
   (AppearanceEdit.exe, saved; symbol ledger doc 06; semantic quality
   state doc 27). Not required for S3 implementation; kept as the
@@ -79,7 +106,8 @@ first for the given topic; other docs are supporting detail.
 | Widget model (21 classes, registry, dispatch, state words) | 18-s2-object-registry-and-dispatch, 19-s2-widget-geometry (SLDR/sbar/window geometry), 24 (state semantics) |
 | Window model (%VUU trees, 6 windows, geometry) | 17-s2-fourcc-records (§1–§3 window payloads), 18, 19 |
 | Menus (%MNU format + lifecycle, menu bar) | 17 §8, 18 (mbarSubObj/mbar mechanism) |
-| Fonts/text (.fnt v2, built-ins, UTF-8, metrics, ink blitting) | 21-s2-font-and-text-pipeline (fully reconciled; the pre-V1 model is **superseded**) |
+| Fonts/text (.fnt v2, built-ins, UTF-8, metrics, ink blitting) | 21-s2-font-and-text-pipeline (fully reconciled; the pre-V1 model is **superseded**; authoritative layout: 64B header + 84B face slot + 24B face blocks + 16B row records + 1bpp pool, §1.1/§1.2) |
+| Win32 platform integration (imports, lifecycle, message loop, WndProc, DIB presentation, input model, timers, cursors, clipboard/DDE/OLE/shell, resource ownership, readiness) [S3.0a.1] | 28-win32-platform-integration (as corrected by S3.0a.1; §16.1 lists every correction), + `data/win32/*.json` inventories |
 | Lifecycle/ownership (windows, widgets, nodes, appearance) | 25-s2-lifecycle-ownership-framework |
 | Behavioral validation baseline (screenshot claims) | 26-s2-screenshot-behavioral-validation (16-claim matrix) |
 | Corpus inventory (111/11 file stats) | 08-corpus-inventory |
@@ -216,11 +244,16 @@ criteria: `docs/architecture/s3-implementation-roadmap.md` §S3.1.
 Highlights: workspace foundations (versions confirmed at kickoff);
 shared geometry (D7); minimal justified backend contracts (freeze
 nothing — D5/D13); HAP v1/v2 parsing (111/111 corpus, zero unconsumed
-bytes, typed errors on malformed input); FNT parsing (11/11 corpus);
-modern immutable font definitions (D11/D14); **built-in resource
-construction feasibility** (compile-time instantiated fonts + both
-built-in appearances, or documented alternative); corpus-driven
-regression tests.
+bytes, typed errors on malformed input); FNT parsing (11/11 corpus;
+doc 21 authoritative layout incl. the 84B face slot); modern immutable
+font definitions (D11/D14); **built-in font construction feasibility**
+(compile-time instantiated in `haxial-font`, or documented
+alternative) [S3.0a.1: the S3.0 wording implied both built-in
+appearances load to modern definitions in S3.1 — corrected: the modern
+appearance definition belongs to `haxial-ui` (D11, S3.3), and **S3.1
+does not introduce `haxial-ui`**; S3.1 evaluates and documents the
+built-in-appearance feasibility of the same approach only];
+corpus-driven regression tests.
 
 Do not implement every future API during S3.1; contracts grow through
 S3.2–S3.5 practical needs (D5/D6 no-premature-freezing).
@@ -263,10 +296,25 @@ S3.2–S3.5 practical needs (D5/D6 no-premature-freezing).
   font-object field interpretations (doc 21); editor document-model
   internals (doc 23 §2.31).
 - **Superseded models to avoid:** pre-V1 Batch F font model (doc 21
-  reconciled version is authoritative); any intermediate part-coverage
-  figures (final: 115/110/32/5); the doc-22 §9.6 note that stretch
-  helper names were "deferred" (superseded — doc 27 §3: names kept,
-  mechanism verified); `fontServiceTable` (DISPROVEN — doc 21).
+  reconciled version is authoritative; 64B header + 84B face slot);
+  any intermediate part-coverage figures (final: 115/110/32/5); the
+  doc-22 §9.6 note that stretch helper names were "deferred" (superseded
+  — doc 27 §3: names kept, mechanism verified); `fontServiceTable`
+  (DISPROVEN — doc 21).
+- **S3.0a.1 correction record (2026-11-28, doc 28 §16.1):** the S3.0a
+  audit contained factual errors, corrected in place with [S3.0a.1]
+  markers: DDE "inverted condition/dormant" (retracted — success-gated
+  registration, runtime liveness unverified); timer-callback dispatch
+  (DispatchMessageW-mediated); cursor per-pixel mask labels (standard
+  monochrome semantics); clipboard (CF_UNICODETEXT + CF_BITMAP DIB);
+  COM identity at 0x418AC0 (CLSID_ShellLink resolver, renamed
+  `shellLinkResolvePath` — not an OLE in-place view); thread bridge
+  ("no discovered direct writers; runtime unverified" — not "dormant");
+  IAT classification (0x48D30C–0x48D41C are IAT entries per doc 13);
+  window class names (fixed literal wide strings `%%stdwintskbclass%%` /
+  `%%stdwinclass%%`) and utility-window position ((10000, 10000)). The
+  corrected doc 28 is authoritative; the S3.0a originals are preserved
+  as marked history.
 
 ## 13. Deferred functionality (no infrastructure now)
 
@@ -275,6 +323,18 @@ functionality beyond the preview window; FontEdit; UIEdit; SDL/AppKit/
 Wayland/X11 backends; gamepad input; `haxial-ui-native`; `haxial-bevy`;
 TrueType/OpenType conversion; broader legacy compatibility. Ordering
 subject to owner approval (roadmap "Later milestones").
+
+Platform-service exclusions for initial S3 (doc 28 §14, S3.0a.1
+dispositions): **DDE server** (out of initial S3 scope — historical
+interpretation corrected per doc 28 §11.2; no replacement IPC/KDX
+protocol infrastructure); **legacy OLE view functionality** (excluded —
+the historical object is a CLSID_ShellLink resolver, doc 28 §11.3; native
+Win32 OLE APIs remain available as implementation mechanisms for file
+drag-and-drop in haxial-win32); **thread marshalling / completion
+service** (deferred until justified — no speculative threading
+infrastructure); **system tray** (deferred — not mandatory initial-S3);
+**audio/beep** (D8, indefinitely — and absent from the investigated
+build: no wave APIs).
 
 ## 14. Platform testing requirements
 

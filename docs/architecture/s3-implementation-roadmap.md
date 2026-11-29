@@ -1,7 +1,10 @@
 # S3 Implementation Roadmap
 
 Status: planning record created in **S3.0** (2026-11-28, documentation-only
-architecture reconciliation). S3 implementation is **not authorized** until
+architecture reconciliation). Updated in **S3.0a.1** (2026-11-28):
+S3.0a/S3.0a.1 checkpoint sections added; S3.1 font-format and built-in-
+appearance feasibility wording corrected; S3.2 pointer to doc 28 /
+`data/win32/` added. S3 implementation is **not authorized** until
 the owner approves. Companion documents: `rust-workspace.md` (decisions),
 `s3-handoff.md` (implementation handoff).
 
@@ -26,6 +29,42 @@ Completion criteria (met):
 - [x] No implementation begun (no Cargo manifests, Rust sources, or
       scaffolding).
 
+### S3.0a — Win32 platform integration audit — COMPLETE (2026-11-28, doc 28)
+
+Documentation/research-data-only audit of the original's Win32 platform
+integration (PE imports, lifecycle, message loop, WndProc dispatch,
+window creation/geometry, DIB presentation, input event model, timers,
+cursors, clipboard, DDE, OLE/DnD, shell, threading, resource ownership,
+Ghidra enrichment, machine-readable inventories, backend-contract
+implications). No Rust code. Closed: 31 function renames + 35 global
+labels + 3 structures + 35 type applications + 8 prototypes + 22
+comments (all read-back verified); `data/win32/` inventories (4 files);
+doc 28 (16 sections).
+
+### S3.0a.1 — S3.0a correction pass — COMPLETE (2026-11-28, doc 28 §16.1)
+
+Bounded owner-directed correction of factual errors in the S3.0a record
+(documentation/research-data only; no new subsystem reverse engineering,
+no implementation code). Corrections, each marked [S3.0a.1] inline in
+doc 28: DDE initialization semantics (S3.0a's "inverted condition /
+dormant" claim RETRACTED — `DdeInitializeW` returns 0 on success;
+registration attempted under handle-dependent conditions; runtime
+liveness unverified); timer callback dispatch (invoked via
+DispatchMessageW); cursor per-pixel mask semantics; clipboard second
+pair resolved as CF_BITMAP DIB; COM identity at 0x418AC0 = CLSID_ShellLink
+resolver (not an OLE in-place view; function renamed
+`shellLinkResolvePath`); thread-bridge "dormant" re-framed to "no
+discovered direct writers; runtime unverified"; IAT classification
+retraction; resource-ownership verdict qualified; fixed literal window
+class names + utility-window position (10000, 10000); §14/§14.1/§14.2
+rewritten with owner dispositions (winit-owns-the-pump implication and
+unverified winit API names removed; haxial-win32 independence stated);
+§14.3 readiness matrix added; milestone labels reclassified (deferred
+research is not milestone requirements); handoff/roadmap updated (this
+file + `s3-handoff.md`). Ghidra: 1 rename + 1 prototype + 7 comment
+corrections (read-back verified; project saved). The SLDR discrepancy
+remains PRESERVED OPEN (owner directive).
+
 ### S3.1 — Foundation and resource compatibility
 
 **Initial crates:** `haxial-core`, `haxial-compat`, `haxial-font`.
@@ -44,9 +83,14 @@ Establish:
   A–G, BE structural / LE pixel endianness, colour encoding
   `[00][RR][GG][BB]`, 512-slot part directory, part blob formats
   bpp ∈ {1,2,4,8}, tiled flag, 12B ext block, 32B partRecord32).
-- Legacy `.fnt` parsing (doc 21: 64B v2 header, 24B face blocks, 16B row
-  records, per-face pixel pools, UTF-8 face metadata; 1/2bpp glyph
-  storage).
+- Legacy `.fnt` parsing (doc 21 authoritative: 64B v2 header — magic
+  `%FNT`/u16BE version/flag/u8 face count/u32BE size/name pstr @+0x18/
+  author pstr @+0x58; 84B face slot @+0xB8 — count of 24B face blocks
+  @+0xB, block table pointer @+0xC (=0x10C), face-name pstr @+0x14;
+  24B face blocks; 16B glyph row records; per-face 1bpp pixel pools;
+  metrics derived from glyph records; UTF-8 text). [S3.0a.1: the
+  S3.0 text here omitted the 84B face slot — corrected per doc 21 §1.1/
+  §1.2; the pre-V1 font model remains superseded.]
 - Resource validation (malformed/truncated handling; validation corpus
   below).
 - Modern immutable font definitions in `haxial-font` (D11/D14): faces,
@@ -54,12 +98,15 @@ Establish:
   the legacy format.
 - **Built-in resource construction feasibility** (D11): prove the
   compile-time instantiation approach for the four built-in fonts
-  (Myoklonika, GrandMal, Panitaka, TonikKlonik) and the two built-in
-  appearances — `include_bytes!` + `const`/`static` typed definitions, or
-  a documented alternative (build-time generated typed data) if const
-  evaluation proves impractical after evaluating the simpler approach
-  first. A byte slice exposed as an API is not an acceptable
-  "definition."
+  (Myoklonika, GrandMal, Panitaka, TonikKlonik) in `haxial-font` —
+  `include_bytes!` + `const`/`static` typed definitions, or a documented
+  alternative (build-time generated typed data) if const evaluation
+  proves impractical after evaluating the simpler approach first. A byte
+  slice exposed as an API is not an acceptable "definition." [S3.0a.1:
+  for the two built-in **appearances**, S3.1 evaluates and documents
+  the feasibility of the same approach only — the modern appearance
+  definition belongs to `haxial-ui` (S3.3), and **S3.1 does not
+  introduce `haxial-ui` or appearance-definition code**.]
 - Corpus-driven regression tests.
 
 Objective completion criteria (proposed; finalize at kickoff):
@@ -77,16 +124,23 @@ Objective completion criteria (proposed; finalize at kickoff):
 - Built-in fonts: const-instantiated (or documented alternative) with
   allocation-free glyph access; metrics match the recovered font data
   (doc 21 face block values) without runtime re-parsing.
-- Built-in appearances: both recovered built-ins (Haxial default +
-  Evil Chiaroscuro) load to the modern immutable appearance definition;
-  part counts/slots match doc 20/24 (built-in 142 populated slots).
+- Built-in appearances: **feasibility documented in S3.1 only** [S3.0a.1:
+  was "both recovered built-ins load to the modern immutable appearance
+  definition" — that is an S3.3 deliverable, since the appearance
+  definition lives in `haxial-ui` (D11) and S3.1 does not introduce it].
+  The S3.3 deliverable (both recovered built-ins, Haxial default + Evil
+  Chiaroscuro, part counts/slots matching doc 20/24) is recorded here for
+  traceability.
 - No `haxial-compat` → `haxial-core` dependency introduced without a
   demonstrated requirement (D4).
 
 ### S3.2 — Win32 rendering reference
 
 **Crate:** `haxial-win32` (first backend, D6/D9; Microsoft `windows`
-crate; platform details encapsulated).
+crate; platform details encapsulated). [S3.0a.1: haxial-win32 is
+independent of `haxial-winit` — it owns its own native message pump,
+window lifecycle, WndProc integration, native message translation, and
+surface presentation; doc 28 §14.1.]
 
 Establish the behavioral and rendering reference:
 - Window and application lifecycle (recovered pipeline, doc 20/25:
@@ -102,6 +156,13 @@ Establish the behavioral and rendering reference:
 - Recovered blending behavior (legacy alpha compositing conventions —
   doc 22; **no** pixel-perfect claims without measured evidence).
 - Relevant timer and event integration.
+- Platform-integration evidence for the above: **doc 28** (S3.0a, as
+  corrected by S3.0a.1) — lifecycle §5, message dispatch §7, window
+  creation/geometry §6, DIB presentation §8, input model §9, timers/
+  cursors §10, resource ownership §12, readiness §14.3; machine-readable
+  inventories in `data/win32/` (imports.json, message-dispatch.json,
+  resource-ownership.json, event-translation.json — historical
+  reference, not an API ceiling). [S3.0a.1]
 
 Completion criteria (proposed):
 - Reference targets render from S3.1 appearance/font definitions:
@@ -269,6 +330,12 @@ ordering subject to owner approval and practical dependencies.
 - Commit coherent, verified milestones.
 
 ## Carried-forward research limitations (from doc 23)
+
+[S3.0a.1 note: the S3.0a Win32 audit (doc 28) and its S3.0a.1
+correction pass do not change the S2 record or the limitations below;
+the corrections were internal to the S3.0a audit record (doc 28 §16.1).
+Doc 28 §15 additionally carries S3.0a-specific deferred research items,
+none of which is a requirement of any S3.x milestone.]
 
 Blocking for exactly one behavior:
 - **SLDR thumb-position formula** — render term code-CONFIRMED as

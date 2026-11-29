@@ -1355,7 +1355,7 @@ saved (`haxial.gpr`, saved_files 0 pending).
 | 0x447120 | FUN_00447120 | dndQueryFileCount | §11.3 — QueryGetData CF_HDROP + DragQueryFileW count |
 | 0x4473E0 | FUN_004473e0 | dndOpenDroppedFile | §11.3 — DragQueryFileW path + fileOpen |
 | 0x41C2B0 | FUN_0041c2b0 | appCallbackRegister | §5.1/§11.2 — 0x466934/938 + ddeServiceInit + first-run timer |
-| 0x41C1A0 | FUN_0041c1a0 | ddeServiceInit | §11.2 — DdeInitializeW + advertise (inverted condition, disasm 0x41C1DB) |
+| 0x41C1A0 | FUN_0041c1a0 | ddeServiceInit | §11.2 — DdeInitializeW + advertise (disasm 0x41C1DB). [S3.0a.1: the S3.0a "inverted condition" note is RETRACTED — 0x41C1DB TEST/JNZ is a normal success gate (DdeInitializeW returns 0 on success); doc 28 §11.2] |
 | 0x41BF50 | FUN_0041bf50 | ddeTransactionCallback | §11.2 — handshake 0x1062 + System/WWW_OpenURL topics |
 | 0x41C170 | FUN_0041c170 | deferredFirstRunTick | §5.1 — 100ms timer self-destroy + g_ddeCmdPending gate + firstRunOpen |
 | 0x41BD30 | FUN_0041bd30 | firstRunOpen | §5.1 — cmd-line file open / initial window |
@@ -1377,7 +1377,7 @@ saved (`haxial.gpr`, saved_files 0 pending).
 | 0x41C410 | FUN_0041c410 | eventTimestampMs | §9.2 — QPC→ms via FUN_0041C360/0044C500 |
 | 0x40AB40 | FUN_0040ab40 | lateApiResolve | §5.1 — 7× GetProcAddress after GetModuleHandleW |
 | 0x40AAf0 | FUN_0040aaf0 | osVersionCheck | §5.1 — GetVersionExA Win95+ gate |
-| 0x418AC0 | FUN_00418ac0 | oleInPlaceViewCreate | §11.3 — CoCreateInstance (IIDs verified raw) |
+| 0x418AC0 | FUN_00418ac0 | oleInPlaceViewCreate → **shellLinkResolvePath** (S3.0a.1) | §11.3 — CoCreateInstance. [S3.0a.1: re-identified as a CLSID_ShellLink resolver — raw GUIDs re-verified at .rdata 0x45B0D8/0x45B0E8/0x45B0F8 = CLSID_ShellLink {00021401...0046} / IID_IShellLinkW {000214F9...0046} / IID_IPersistFile {0000010B...0046}; the InPlaceFrame/IViewObject/IStream assignments are retracted; doc 28 §11.3] |
 
 Not renamed (intentionally): DDE import thunks (USER32.DLL:: names at
 0x44BE5C-62, 0x44C4E0-F2 — Ghidra auto import-thunk records); RtlUnwind
@@ -1450,3 +1450,88 @@ No string-literal renaming performed in S3.0a (all renames above are
 functions/globals with decoded semantics). Menu item strings, the
 "WM_ENTERMENULOOP…" dev message, and URL prefix literals remain
 untouched per the immutable-literal exception.
+
+## S3.0a.1 — correction pass (2026-11-28; doc 28 §16.1)
+
+Bounded owner-directed correction pass over S3.0a. No new subsystem
+reverse engineering; documentation/research-data only (plus the
+Ghidra items below, which correct previously applied annotations).
+Program re-verified active before mutation (AppearanceEdit.exe,
+x86:LE32, 0x400000, 1544 functions); project saved after each batch.
+
+### Functions (1 rename)
+| Addr | Old | New | Evidence (doc 28 §) |
+|---|---|---|---|
+| 0x418AC0 | oleInPlaceViewCreate | shellLinkResolvePath | §11.3 — raw GUIDs at .rdata 0x45B0D8/0x45B0E8/0x45B0F8 = CLSID_ShellLink {00021401-0000-0000-C000-000000000046} / IID_IShellLinkW {000214F9-...-0046} / IID_IPersistFile {0000010B-...-0046} (S3.0a's .text byte citation at 0x418B00 was the unreliable path); flow: CoCreateInstance → QI IPersistFile → Load(lnkPath, 0) → (flag-gated slot 19) → GetPath(SLGP_SHORTPATH=1) → Release ×2. Reads back verified. |
+
+### Prototypes (1, named parameters, read-back verified)
+- `int shellLinkResolvePath(undefined4 lnkPath, char flag, ushort * outPath, uint outPathLen)`
+  (all four parameters named per call-site evidence: 24-byte wchar
+  temp path in, flag char, 512-char OUT + 0x400 capacity).
+
+### Comments (7, corrected, read-back verified)
+- 0x41C1A0 `ddeServiceInit` — removed "DDE service never advertised /
+  inverted condition"; success-gated init (DdeInitializeW returns 0 on
+  success) + handle-dependent DdeNameServiceW advertisement +
+  runtime-state-unverified framing (DDEML semantics verified against
+  original Win95-era reference + current MSDN).
+- 0x418AC0 `shellLinkResolvePath` — full corrected identity + flow
+  (supersedes the in-place-view annotation).
+- 0x41D190 `cursorCreateFromMsi` — per-pixel 2bpp codes: 0 = no plane
+  change (AND1/XOR0, destination unchanged); 1 = XOR|=bit (AND1/XOR1,
+  invert); 2 = AND&=~bit + XOR|=bit (opaque white); 3 = AND&=~bit
+  (opaque black). (S3.0a's labels conflated resource codes with
+  resulting mask bits.)
+- 0x44B400 `threadBridgePost` / 0x44B460 `threadBridgeDrain` — removed
+  "dormant"; "no direct writers of 0x47A5C0/0x47A5C4 found in .text;
+  runtime state unverified".
+- 0x41C880 `clipboardSetText` — noted sibling CF_BITMAP (8) DIB pair
+  (FUN_0041CC50/FUN_0041D0B0, resolved S3.0a.1); removed "sole format".
+- 0x43BB90 `appEventDispatch` — removed "S3.1 candidate" milestone
+  label; deferred research (not an S3.1 requirement; relevant to S3.3
+  event routing).
+
+### Findings corrected in the S3.0a record (documentation; doc 28 §16.1)
+1. **DDE (C1):** "inverted condition / dormant / service never
+   advertised" RETRACTED. DdeInitializeW returns DMLERR_NO_ERROR (0)
+   on success; the 0x41C1DB gate continues on success; service
+   registration is attempted (DdeCreateStringHandle* success = nonzero
+   HSZ; DdeNameServiceW gated on non-NULL g_ddeServiceHsz with
+   hszTopic = NULL, dwFlags = 1/NS_ADDSERVICE). Runtime liveness
+   UNKNOWN — no runtime capture. "No DDE in modern Windows" claim
+   removed (doc 28 §11.2, row 12).
+2. **Timers (C2):** windowless-timer callbacks ARE invoked via
+   DispatchMessageW; the loop switch's missing WM_TIMER case means no
+   extra loop-level handling (doc 28 §10.1).
+3. **Cursors (C2):** standard monochrome mask semantics as above (doc
+   28 §10.2).
+4. **Clipboard (C2):** second pair = CF_BITMAP (8) DIB (doc 28 §11.1;
+   open question resolved).
+5. **COM (C2):** CLSID_ShellLink resolver (above; doc 28 §11.3).
+6. **Thread bridge (C2):** "dormant" → "no discovered direct writers;
+   runtime unverified" (doc 28 §11.5).
+7. **IAT (C2):** "provider-vtable globals 0x48D30C–41C" wording
+   retracted — those addresses are IAT entries per the S1 IAT
+   correction (doc 13); doc 28 §15 item 8 superseded.
+8. **Resource verdict (C2):** qualified to audited paths; DDE instance
+   = "if initialized" (doc 28 §12).
+9. **Class names / utility window (C10 consistency):** fixed literal
+   wide names `%%stdwintskbclass%%` @0x4665A8 / `%%stdwinclass%%`
+   @0x4665D0 (raw bytes); creation position (10000, 10000) decimal;
+   the S3.0a "per-instance %s format" and "(65536,65536)" records were
+   wrong (doc 28 §1/§6.1).
+10. **Architecture / milestones / readiness (C3–C7):** doc 28 §14
+    rewritten with owner dispositions; §14.2 realigned to the
+    authoritative S3.1–S3.5 sequence; §14.3 readiness matrix added;
+    winit-owns-the-pump implication + unverified winit API names
+    removed; haxial-win32 independence stated (C3).
+11. **Handoff (C8):** s3-handoff.md + s3-implementation-roadmap.md
+    updated (S3.0a/S3.0a.1 checkpoints; reference index incl. doc 28
+    + data/win32/; doc 21 font-header wording; built-in-appearance
+    feasibility wording).
+12. **Cross-document (C9/C10):** 00-overview, 07-open-questions,
+    s30a-worklist, and the four data/win32/*.json inventories updated
+to the corrected records (validated JSON).
+
+No string-literal renames in S3.0a.1 (immutable-literal exception
+holds).
