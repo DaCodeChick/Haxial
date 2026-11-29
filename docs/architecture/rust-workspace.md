@@ -139,6 +139,82 @@ research findings; not research findings themselves.
   (or a second build) is the planned resolution. Until resolved, SLDR
   geometry is not implementation-ready.
 
+## D7–D11 — S2-informed architecture inputs (PROPOSED, 2026-11-28 — pending owner approval)
+
+Status: **proposed** design inputs drafted from completed S2 research (Batch V,
+V7). Like D1–D6, these are **not RE findings**; each cites the research
+evidence that motivates it, but the design choice itself is modern. They do
+not authorize implementation or freeze signatures (D5 stands).
+
+### D7 (proposed) — state→resource resolution should be data-driven in the
+### modern model
+
+Evidence: S2 V2.1-rem verified that the original embeds every
+state→part-index mapping as **compile-time constants inside painter
+functions** (no data-driven part-index storage exists; all 112
+code-referenced indices are literal loads — doc 24 §8). This made the
+original's mapping recoverable only by per-function reverse engineering.
+Design input: the modern runtime should express widget-state→skin-resource
+resolution as an explicit per-class **data table** (state enum → resource
+descriptor), keeping the legacy 512-slot on-disk directory format purely in
+`haxial-compat`. The table content for the initial widget set is available
+from doc 24 (110/142 slots with verified consumers).
+
+### D8 (proposed) — named surface operations for the recovered blit model
+
+Evidence: S2 rendering pipeline (doc 22) code-verified the complete
+2D blit vocabulary: 1:1 corner blit with alpha; edge **repeat** (tiled flag,
+dominant 2250/4243 parts) and edge **single-pixel-source stretch**
+(nineSliceStretchH/V: per-row hline / per-col vline fill from a sampled
+strip); center stretch or **single-pixel solid fill**; ext-block
+H/V **gradient fill**; and a universal **absent-part → colour fill
+fallback**. Design input: define these as named operations in the core
+surface/skin contract (nine-slice blit with explicit mode flags,
+pixel-sample fill, gradient fill, colour fallback) so every backend
+implements the same behavior; the fallback is part of the skin contract,
+not an implementation detail (the original applies it everywhere,
+code-verified).
+
+### D9 (proposed) — Unicode-first text contract; bitmap fonts are data, not
+### the model
+
+Evidence: S2 Batch F (doc 21) confirmed the original's text path is
+**UTF-8**, with a two-generation font system (legacy 1/2bpp bitmap `.fnt`
+glyph pools + v2 face blocks) rendered by a custom ink blitter with no GDI
+text APIs. Design input: the modern text contract is codepoint/glyph-based
+(Unicode-first, backend-neutral per D2); legacy bitmap fonts are a
+data/conversion concern of `haxial-compat` (rendered via D8 surface
+operations), **not** the model; no platform text API is assumed in
+`haxial-core`. Legacy-encoding compatibility and future modern font import
+remain separate concerns (D4/D5 boundaries unchanged).
+
+### D10 (proposed) — appearance lifecycle as an explicit invalidation
+### protocol (not process globals)
+
+Evidence: S2 Batch E + V3 (docs 20, 25) confirmed the original keeps the
+active appearance in **process globals** (g_appCurrent/g_appFallback), and
+install runs a fixed post-install sequence: 512-slot part directory +
+colours + icons + inks + cursors load, then `winMetricsResync` +
+`cursorCacheReset`, after which widgets repaint from the new directory.
+Design input (per owner directive: process-global ownership is an
+architectural input, **not** a requirement): the modern model should expose
+appearance install/reset as an explicit **invalidation/repaint protocol**
+(appearance change → metrics resync → cursor cache reset → widget repaint)
+with the active appearance held by the UI application object, not process
+state. The per-section install mechanics stay in `haxial-compat`.
+
+### D11 (proposed) — per-class state enums + registry-driven widget model
+
+Evidence: S2 state audits (docs 18–19, 24) recovered per-class state-word
+semantics (SLDR hover bits 0x02/0x04 written by widgetHoverState; TIKB
+5-bit state masked 0x3B through a jump table; list-row strip bits 0x01/0x02;
+part-state fills 0x01/0x02/0x08) and the 21-class widget registry
+(class+0x1C paint dispatch; KNTR as the only class with a childCountFn;
+KNTR child array at widget+0x38/count+0x3C). Design input: model each
+widget type with an explicit **state enum** and per-type constructor/painter
+in a widget-type registry; child lists are standard tree structure (the
+class-specific childCountFn is a legacy quirk, not a requirement per D5).
+
 ## Naming correspondence to recovered entities (reference, non-normative)
 
 | Recovered Haxial concept (see research/appearance-edit) | Likely modern home |
@@ -149,3 +225,7 @@ research findings; not research findings themselves.
 | HAP v1/v2 resource records, 9-slice, ink objects (docs 04, 14) | `haxial-compat` (parse/convert) |
 | 32bpp DIB compositing model (doc 11) | `haxial-core` (surface/ink contracts) + backends |
 | Font pipeline / `.fnt` (docs 03, fonts/) | `haxial-compat` (parse) + `haxial-core` (text contracts) |
+| Part/skin directory + state→part map (doc 24 §8) | `haxial-compat` (on-disk 512-slot format) + `haxial-ui` (D7 state tables) |
+| 9-slice / fill / gradient / fallback blit model (doc 22) | `haxial-core` surface operations (D8) + backends |
+| Appearance install/invalidation protocol (docs 20, 25) | `haxial-ui` lifecycle (D10); section loaders in `haxial-compat` |
+| Widget class registry + per-class state (docs 18, 24) | `haxial-ui` widget model (D11) |

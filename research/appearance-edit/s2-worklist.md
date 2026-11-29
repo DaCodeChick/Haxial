@@ -1000,3 +1000,22 @@ justification; no approval requests between routine sub-batches.
 - Project SAVED (haxial.gpr, saved_files: 1) after V5 part-1 mutations.
 - NEXT: V5 part 2 (remaining deferred items: gOncePtr check, TSLC role
   note, V6 prep) → V6 corpus/doc reconciliation → V7 (D7–D11) → final.
+
+## Batch V — V5 part 2 + V6 + V7 + FINAL (2026-11-28) — S2 COMPLETE
+
+- V5-p2: gOncePtr item CLOSED (already resolved in Batch F = g_appFont;
+  0x46698C g_appFont + 0x466990 g_appFontInit confirmed existing in DB).
+  TSLC assembly item CLOSED as nonblocking (role CONFIRMED = second built-in
+  runtime assembly; algorithm deferred — not needed for S3).
+- V6 (corpus & doc reconciliation): ALL validation tools re-run and passing —
+  cstat (no layout issues), geo_check ALL OK, sbar_check ALL OK (165),
+  part_sets FINAL 115/110/32, vuu_walk 6/6 EXACT (209 records), mnu_walk
+  EXACT, hap_inventory 111/111 + 11/11 fnt, part_map 142 rows. Corpus model
+  final: 111 hap = 40 themed (38 with C, 2 E-only) + 71 color-only.
+- V7: D7–D11 PROPOSED architecture inputs drafted in
+  docs/architecture/rust-workspace.md (state→resource data tables, named
+  surface operations, Unicode-first text contract, invalidation protocol,
+  per-class state enums) — pending owner approval.
+- FINAL: doc 23 (evidence closure & readiness) written — 25 CLOSED / 4
+  PARTIAL nonblocking / 2 PRESERVED (owner directives) / 1 OPEN out-of-scope.
+  **VERDICT: S2 COMPLETE.** S3 may begin after owner approval of D7–D11.

@@ -342,3 +342,14 @@ corpus)**
     authority.
 11. Runtime cross-check once a non-editor Haxial client capture is
     available (v1 E rows 1–95, F/G consumers, option nibbles).
+
+---
+
+## S2 final closure (2026-11-28, Batch V)
+
+All open questions raised during S2 carry a final classified state in
+**doc 23 (23-s2-evidence-closure-and-readiness.md) §2**: 25 CLOSED, 4 PARTIAL
+(nonblocking, evidence-recorded), 2 PRESERVED OPEN per owner directive (SLDR
+render term; +0x34 pointer/count discrepancy), 1 OPEN explicitly out of S3
+scope (hapParse doc-model internals). See doc 23 for the authoritative
+closure matrix and implementation-readiness assessment.

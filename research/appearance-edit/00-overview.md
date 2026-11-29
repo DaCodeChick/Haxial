@@ -217,19 +217,32 @@ flags, size u32BE, offset u32BE) record, binary-searched; NOT an eight-char stri
   capacity), font & text pipeline (.fnt v2 64B header, 4 embedded fonts,
   UTF-8), C-blob rendering pipeline (9-slice, tiling, alpha conventions,
   ext-block colour offsets corrected).
-- **Batch V IN PROGRESS** (validation & closure, docs 23–24): V1 font-pipeline
-  closure COMPLETE (two-object font model: fontCtxObj ≠ s2FontObj; .fnt =
-  count × 24B face blocks + D × 16B row tables + per-face pixel pool;
-  author pstr @+0x58; V1.4 corpus revalidation 15/15). **V2.1 + V2.1-rem
-  COMPLETE** (doc 24): part-index → widget/state map — **115 code-referenced
+- **Batch V COMPLETE — S2 CLOSED (2026-11-28, doc 23)**: V1 font-pipeline
+  closure (two-object font model; V1.4 corpus revalidation 15/15). V2.1 +
+  V2.1-rem (doc 24): part-index → widget/state map — **115 code-referenced
   indices; 110/142 built-in slots with verified consumer (77%)**; no
-  data-driven part-index storage exists (all families constant); TIKB 18-state
-  jump table decoded (0x457858); labelMarkerDraw 20 indices base-verified via
-  [styleCtx+0x38]=g_appCurrent; 0x1B1-0x1B3 ("433-435") DISPROVEN, 0xFF/0x100
-  CONFIRMED; 32 unverified slots classified nonblocking (doc 24 §8.6); 15
-  renderer renames total (prgs/sepr/box/kolr/bpmn + tikb/listRow/miscPart/
-  winChrome/winPre/winContentParts/editorCell/textPart); G-5 resolved;
-  **G-4 PARTIAL (final, owner directive)** with machine-readable exact sets
-  (data/parts/part_sets.json). Remaining: V2.2 (C-blob residual), V2.3–V7,
-  final doc 23 + S2 verdict.
-- Remaining S2 batches: V (validation, docs 23–24; V2.2+ pending).
+  data-driven part-index storage (all families constant); TIKB 18-state jump
+  table (0x457858); 0x1B1-0x1B3 DISPROVEN, 0xFF/0x100 CONFIRMED; 32
+  unverified slots nonblocking; G-4 PARTIAL final (owner directive) with
+  exact machine-readable sets (data/parts/part_sets.json). V2.2 (doc 22
+  §9.5): partRecord32 full 32B layout code-CONFIRMED, G-1..G-8 closed.
+  V2.3 (doc 22 §9.6): 9-slice rendering arithmetic verified (corners 1:1+
+  alpha, edges repeat/stretch, center stretch/solid-fill). V3 (doc 25):
+  lifecycle/ownership/framework closure (6-window census, node-list model,
+  ownership table). V4 (doc 26): 16-claim screenshot/behavioral validation
+  (TIKB 12 visible parts + 0x31-0x33 dead slots; PRGS 50/100 fill; MBAR fill
+  fallback; %MNU item types; SLDR anomaly preserved runtime-unverified).
+  V5-p1 (doc 27): Ghidra semantic quality audit — windowCtor COM
+  misattribution corrected; dibSamplePixel (dib,x,y) full decode +
+  hapBitmapObj bpp/palCount/palette applied; nineSliceStretchH/V mechanism
+  verified + V prototype fixed; styleCtx region census; 11 prototypes +
+  3 struct fields + 1 symbol + 11 comments read-back verified; parameter
+  audit 16 fns (7 changed / 3 correct / 6 deferred). V6: full corpus + doc
+  reconciliation — all validation tools pass (111/111 hap, 11/11 fnt, 6/6
+  VWIN EXACT, mnu EXACT, cstat/geo/sbar OK). V7: D7–D11 PROPOSED architecture
+  inputs (rust-workspace.md, pending owner approval).
+  **VERDICT (doc 23): S2 COMPLETE** — 25 questions CLOSED, 4 PARTIAL
+  nonblocking, 2 PRESERVED (owner directives), 1 OPEN out-of-scope; S3
+  initial scope READY except the single SLDR thumb-term blocker.
+- S2 is complete. S3 (Rust implementation) may begin once the owner approves
+  D7–D11 (docs/architecture/rust-workspace.md).
