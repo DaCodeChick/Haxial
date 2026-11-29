@@ -1019,3 +1019,8 @@ justification; no approval requests between routine sub-batches.
 - FINAL: doc 23 (evidence closure & readiness) written — 25 CLOSED / 4
   PARTIAL nonblocking / 2 PRESERVED (owner directives) / 1 OPEN out-of-scope.
   **VERDICT: S2 COMPLETE.** S3 may begin after owner approval of D7–D11.
+  [S3.0 correction, 2026-11-28: the owner's own D7–D11 directions were
+  restored to the D7–D11 range (rust-workspace.md); this session's V7
+  drafts were renumbered D12–D16. S3 implementation awaits explicit owner
+  authorization — see docs/architecture/s3-implementation-roadmap.md and
+  s3-handoff.md.]

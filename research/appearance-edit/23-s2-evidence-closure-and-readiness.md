@@ -128,7 +128,7 @@ bytes @0x4683D4, 142 populated slots, scale 1:1.
 | 26 | Screenshot & behavioral validation (V4) |
 | 27 | Ghidra semantic quality audit (V5 part 1) |
 | 00/06/07/08 | Overview / symbol ledger / open questions (final) / corpus inventory |
-| docs/architecture/rust-workspace.md | D1–D6 approved + **D7–D11 PROPOSED** (V7) |
+| docs/architecture/rust-workspace.md | D1–D6 approved + D7–D11 owner directions (S3.0) + D12–D16 researcher proposals (V7, renumbered) |
 
 ## 6. Verdict
 
@@ -141,6 +141,8 @@ scope is ready except the single documented SLDR thumb-term blocker; Ghidra
 is saved with all V5 mutations verified; the corpus and documentation are
 reconciled and all validation tooling passes.
 
-Carried into S3 (not blockers): D7–D11 owner review; SLDR runtime capture
+Carried into S3 (not blockers): D12–D16 owner review (the V7 drafts,
+renumbered in S3.0 after the owner's D7–D11 directions were restored);
+SLDR runtime capture
 when possible; V5 part-2 decompiler re-checks (nonblocking); styleCtx
 unknown-offset identities (if a consumer matters).

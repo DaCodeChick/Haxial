@@ -6,7 +6,9 @@
 
 Scope: verify the editor's object lifecycles (window/document, widget, node
 lists, appearance) and the ownership model to the level S3 (Rust
-reimplementation) needs for correct architecture input (D7–D11). NOT an
+reimplementation) needs for correct architecture input (owner-approved
+D7–D11 / researcher proposals D12–D16 in
+docs/architecture/rust-workspace.md; numbering reconciled in S3.0). NOT an
 exhaustive re-audit of every function (owner directive: no exhaustive RE of
 unrelated application functionality required before S3).
 

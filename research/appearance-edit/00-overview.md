@@ -239,10 +239,13 @@ flags, size u32BE, offset u32BE) record, binary-searched; NOT an eight-char stri
   3 struct fields + 1 symbol + 11 comments read-back verified; parameter
   audit 16 fns (7 changed / 3 correct / 6 deferred). V6: full corpus + doc
   reconciliation — all validation tools pass (111/111 hap, 11/11 fnt, 6/6
-  VWIN EXACT, mnu EXACT, cstat/geo/sbar OK). V7: D7–D11 PROPOSED architecture
-  inputs (rust-workspace.md, pending owner approval).
+  VWIN EXACT, mnu EXACT, cstat/geo/sbar OK). V7: D7–D11 draft architecture
+  inputs (superseded by S3.0: the owner's D7–D11 directions restored;
+  the drafts renumbered D12–D16).
   **VERDICT (doc 23): S2 COMPLETE** — 25 questions CLOSED, 4 PARTIAL
   nonblocking, 2 PRESERVED (owner directives), 1 OPEN out-of-scope; S3
   initial scope READY except the single SLDR thumb-term blocker.
-- S2 is complete. S3 (Rust implementation) may begin once the owner approves
-  D7–D11 (docs/architecture/rust-workspace.md).
+- S2 is complete. S3.0 (architecture reconciliation, 2026-11-28) recorded
+  the owner's D7–D11 directions and renumbered the researcher drafts to
+  D12–D16 (docs/architecture/rust-workspace.md; S3 roadmap + handoff
+  created). S3 implementation awaits owner authorization.
