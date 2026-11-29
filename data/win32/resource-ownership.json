@@ -1,0 +1,22 @@
+{
+  "source": "S3.0a W9/W11 - native resource ownership matrix, AppearanceEdit.exe 1.400",
+  "date": "2026-11-28",
+  "resources": [
+    {"resource": "HWND", "kind": "utility window (class 1)", "creation": "winClassesInit 0x40B9C0 (CreateWindowExW)", "owner": "process (hidden at 10000,10000; system-message bus)", "teardown": "shutdown DestroyWindow", "balanced": true},
+    {"resource": "HWND", "kind": "app window (class 2)", "creation": "windowCtor 0x40C159 (CreateWindowExW)", "owner": "per 288B window record (list 0x466350)", "teardown": "nodeDestroy: RevokeDragDrop -> SetFocus -> DestroyWindow -> unlink", "balanced": true},
+    {"resource": "HWND+HMENU", "kind": "menu windows", "creation": "menuObjectCtor / popupMenuShow (S2)", "owner": "g_menuObj 0x466578", "teardown": "menuDestroy (S2; auto-close via WndProc1 WM_TIMER id 0)", "balanced": true},
+    {"resource": "HDC", "kind": "paint + blit DCs", "creation": "BeginPaint / GetDC (winBlitDib, winPrePaint, chrome path)", "owner": "per paint / per blit call", "teardown": "EndPaint / ReleaseDC (paired in all audited paths)", "balanced": true},
+    {"resource": "HCURSOR", "kind": "appearance cursors", "creation": "cursorCreateFromMsi (per %MSI, on demand)", "owner": "cache: 20 slots 0x466C28 + list 0x466C20 (app-owned, not OS theme)", "teardown": "cursorCacheReset on skin install (live GetCursor handle preserved, destroyed last); DestroyCursor+SetCursor pairs 0x41D400/D4B0", "balanced": true},
+    {"resource": "HICON", "kind": "class/tray icons", "creation": "LoadIconA/LoadIconW (class init)", "owner": "class objects / g_trayNid", "teardown": "class destroy / NIM_DELETE", "balanced": true},
+    {"resource": "HGLOBAL", "kind": "clipboard text", "creation": "clipboardSetText (GlobalAlloc wrapper copy)", "owner": "transfers to clipboard on SetClipboardData(0x0D) success", "teardown": "GlobalFree on set failure only", "balanced": true},
+    {"resource": "HDDINST + HSZ x3", "kind": "DDE server", "creation": "ddeServiceInit (DdeInitializeW)", "owner": "DDEML", "teardown": "DdeUninitialize NOT imported - never torn down", "balanced": "n/a - DORMANT: advertise gated on DdeInitializeW==0 (inverted condition, disasm 0x41C1DB); never live in this build"},
+    {"resource": "STGMEDIUM", "kind": "OLE DnD data", "creation": "IDropTarget GetData (DnD cluster 0x4471F0/260)", "owner": "per drag session", "teardown": "ReleaseStgMedium (3 sites)", "balanced": true},
+    {"resource": "COM IDropTarget", "kind": "embedded per window", "creation": "windowCtor (in 288B record; vtable @+0x54, refcount @+0x58, self @+0x5C; drop-state magic 0x3537D0D5)", "owner": "window record", "teardown": "RevokeDragDrop + record free (nodeDestroy)", "balanced": true},
+    {"resource": "COM in-place view", "kind": "oleInPlaceViewCreate (CLSID_InPlaceFrame / IID_IViewObject / IID_IStream)", "creation": "0x418AF4 CoCreateInstance (CLSCTX_INPROC_SERVER)", "owner": "call scope", "teardown": "Release in-function both paths", "balanced": true},
+    {"resource": "CRITICAL_SECTION", "kind": "thread bridge + S2 menu/instance CS", "creation": "static (0x47A588 et al.)", "owner": "process", "teardown": "none (left at exit)", "balanced": true, "note": "bridge dormant (no writers of enable flag / tid)"},
+    {"resource": "timer IDs", "kind": "windowless callback timers + windowed id-0 menu timeout", "creation": "SetTimer(NULL,0,ms,timerMsgProc) via timerCreate; SetTimer(utility,0,ms,NULL) for menus", "owner": "thread / utility window", "teardown": "KillTimer via timerDestroy/timerOneShotStop/timerReset; window destroy", "balanced": true},
+    {"resource": "tray NID registration", "kind": "Shell_NotifyIconW", "creation": "NIM_ADD (trayToggle mode 1, g_trayNid 0x4662B4)", "owner": "g_trayNid", "teardown": "NIM_DELETE (trayToggle mode 0)", "balanced": true},
+    {"resource": "OLE apartment", "kind": "OleInitialize", "creation": "earlyInit 0x41DB65 (main thread, STA)", "owner": "main thread", "teardown": "CoUninitialize not imported (process exit)", "balanced": true}
+  ],
+  "verdict": "no unbalanced handle paths found in audited functions; only process-lifetime never-torn-down resource is the never-live DDE instance"
+}

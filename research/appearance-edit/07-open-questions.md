@@ -353,3 +353,39 @@ All open questions raised during S2 carry a final classified state in
 render term; +0x34 pointer/count discrepancy), 1 OPEN explicitly out of S3
 scope (hapParse doc-model internals). See doc 23 for the authoritative
 closure matrix and implementation-readiness assessment.
+
+---
+
+## S3.0a closure (2026-11-28) — doc 28
+
+S3.0a (Win32 platform integration audit) closed with 8 open questions
+resolved (doc 28 §15 / s30a-worklist disposition list) and the following
+**nonblocking** items carried forward:
+
+1. **appEventDispatch** (0x43BB90, styleCtx +0x10/14 sink) — body not
+   decoded; inputs fully specified (key-tail 0x30B blocks, New Window
+   requests). S3.1 candidate. (Was S2 deferred census item — now
+   context-complete.)
+2. **FUN_0044AD80 / FUN_00447010** — key-command dispatcher + 40-entry
+   accelerator set (id 0x77); app-UI level, not backend-critical.
+   S3.5 candidate.
+3. **Posters of extended mouse messages 0x203–0x209** — in-process,
+   PROBABLE menu/tray tracking layer; not found in the audited
+   PostMessageW set.
+4. **g_threadBridgeEnabled/Tid writers** — no direct stores in .text;
+   indirect or absent (dormant either way).
+5. **FUN_0041CC50/0x41D0B0** — second clipboard pair format IDs
+   (PROBABLE CF_UNICODETEXT variant).
+6. **windowActivateUpdate** (0x40BE80) body — activate bookkeeping.
+7. **DDE topic strings vs documented KDX protocol** — direct literal
+   comparison (S3.1 cross-reference follow-up; the strings are literals
+   in the binary).
+8. **lateApiResolve** (0x40AB40) — the 7 GetProcAddress targets not
+   individually extracted (startup-chain resolver; no backend impact).
+9. `FUN_0040D1C0` (second SetCapture/ReleaseCapture pair) — drag-session
+   helper details (S2-adjacent).
+
+**PRESERVED OPEN (owner directive, unchanged by S3.0a): the SLDR
+thumb-position render-formula discrepancy** (max/value code-CONFIRMED
+vs v1 screenshot showing a mid-track thumb). No S3.0a evidence bears on
+it; runtime capture remains the resolution path.

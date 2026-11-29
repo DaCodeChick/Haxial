@@ -1,0 +1,215 @@
+{
+ "source": "S3.0a W6/W11 - input event translation, AppearanceEdit.exe 1.400",
+ "date": "2026-11-28",
+ "translate_message_imported": false,
+ "char_conversion": "ToUnicode(vk, lparam>>16, GetKeyboardState(), buf, 7, 0) in keyEventConvert; dead-key pair packed as (c1&0x3FF)<<10 | (c2&0x3FF) + 0x10000 flag",
+ "key_event": {
+  "struct": "haxKeyEvent (24B, applied in Ghidra, category /haxial)",
+  "fields": {
+   "0x00": "u64 time (eventTimestampMs: QPC-scaled ms)",
+   "0x08": "u32 class: 5=key down first, 6=key up, 7=repeat down, 0=non-key",
+   "0x0C": "u32 mod: 0x21 Ctrl/Alt primary; 0x02/0x04/0x08 KBSTATE bits; 0x30 Caps/Num class; 0x2000 auto-repeat",
+   "0x10": "u32 chr: ToUnicode result; 0x10000 = two-char dead-key pair packed",
+   "0x14": "u16 keyCode: g_vkToKeyCode[vk]; special Alt+Return -> 0x58/chr 10",
+   "0x16": "u16 pad 0"
+  },
+  "class_rules": "msg 0x100/0x104: class = 5 if (lparam&0xFFFF)<2 else 7; msg 0x101/0x105: class 6; else 0"
+ },
+ "pointer_event": {
+  "struct": "haxPointerEvent (28B, applied in Ghidra, category /haxial)",
+  "fields": {
+   "0x00": "u64 time",
+   "0x08": "u32 code: 9=press, 10=release, 13=move, 14=wheel, 0=other",
+   "0x0C": "u32 mod: 0x21 MK_CONTROL; 0x08 MK_SHIFT (wParam); 0x02/0x04/0x30 KBSTATE; 0x10000 extended-button class",
+   "0x10": "i16 x (client) in 4B slot",
+   "0x14": "i16 y in 4B slot",
+   "0x18": "u8 btn context 1/2/3",
+   "0x19": "u8 pad",
+   "0x1A": "i16 wheel delta (code 14 only)"
+  },
+  "msg_map": {
+   "0x201": [
+    9,
+    1
+   ],
+   "0x204": [
+    9,
+    2
+   ],
+   "0x207": [
+    9,
+    3
+   ],
+   "0x202": [
+    10,
+    1
+   ],
+   "0x205": [
+    10,
+    2
+   ],
+   "0x208": [
+    10,
+    3
+   ],
+   "0x203": [
+    9,
+    1,
+    65536
+   ],
+   "0x206": [
+    9,
+    2,
+    65536
+   ],
+   "0x209": [
+    9,
+    3,
+    65536
+   ],
+   "0x200": [
+    13,
+    1
+   ],
+   "0x0A0": [
+    13,
+    1
+   ],
+   "0x20A": [
+    14,
+    null
+   ]
+  },
+  "note": "0x203-0x209 are app-defined extended mouse messages (framework-synthesized; posters pending)"
+ },
+ "special_key_overlay": "keyCode==0x28 (RETURN) && lparam&0x1000000 (Alt transition) -> keyCode 0x58, chr 10 (LF): Alt+Enter as distinct confirm key",
+ "vk_to_keycode_table": {
+  "8": "0x2a",
+  "9": "0x2b",
+  "12": "0x53",
+  "13": "0x28",
+  "16": "0xe1",
+  "17": "0xe0",
+  "18": "0xe2",
+  "20": "0x39",
+  "27": "0x29",
+  "32": "0x2c",
+  "33": "0x4b",
+  "34": "0x4e",
+  "35": "0x4d",
+  "36": "0x4a",
+  "37": "0x50",
+  "38": "0x52",
+  "39": "0x4f",
+  "40": "0x51",
+  "45": "0x49",
+  "46": "0x4c",
+  "47": "0x75",
+  "48": "0x27",
+  "49": "0x1e",
+  "50": "0x1f",
+  "51": "0x20",
+  "52": "0x21",
+  "53": "0x22",
+  "54": "0x23",
+  "55": "0x24",
+  "56": "0x25",
+  "57": "0x26",
+  "65": "0x4",
+  "66": "0x5",
+  "67": "0x6",
+  "68": "0x7",
+  "69": "0x8",
+  "70": "0x9",
+  "71": "0xa",
+  "72": "0xb",
+  "73": "0xc",
+  "74": "0xd",
+  "75": "0xe",
+  "76": "0xf",
+  "77": "0x10",
+  "78": "0x11",
+  "79": "0x12",
+  "80": "0x13",
+  "81": "0x14",
+  "82": "0x15",
+  "83": "0x16",
+  "84": "0x17",
+  "85": "0x18",
+  "86": "0x19",
+  "87": "0x1a",
+  "88": "0x1b",
+  "89": "0x1c",
+  "90": "0x1d",
+  "91": "0xe3",
+  "92": "0xe7",
+  "93": "0x76",
+  "96": "0x62",
+  "97": "0x59",
+  "98": "0x5a",
+  "99": "0x5b",
+  "100": "0x5c",
+  "101": "0x5d",
+  "102": "0x5e",
+  "103": "0x5f",
+  "104": "0x60",
+  "105": "0x61",
+  "106": "0x55",
+  "107": "0x57",
+  "109": "0x56",
+  "110": "0x63",
+  "111": "0x54",
+  "112": "0x3a",
+  "113": "0x3b",
+  "114": "0x3c",
+  "115": "0x3d",
+  "116": "0x3e",
+  "117": "0x3f",
+  "118": "0x40",
+  "119": "0x41",
+  "120": "0x42",
+  "121": "0x43",
+  "122": "0x44",
+  "123": "0x45",
+  "124": "0x68",
+  "125": "0x69",
+  "126": "0x6a",
+  "127": "0x6b",
+  "128": "0x6c",
+  "129": "0x6d",
+  "130": "0x6e",
+  "131": "0x6f",
+  "132": "0x70",
+  "133": "0x71",
+  "134": "0x72",
+  "135": "0x73",
+  "160": "0xe1",
+  "161": "0xe5",
+  "162": "0xe0",
+  "163": "0xe4",
+  "164": "0xe2",
+  "165": "0xe6",
+  "186": "0x33",
+  "187": "0x57",
+  "188": "0x36",
+  "189": "0x2d",
+  "190": "0x37",
+  "191": "0x38",
+  "192": "0x35",
+  "219": "0x2f",
+  "220": "0x31",
+  "221": "0x30",
+  "222": "0x34"
+ },
+ "wndproc_key_tail": {
+  "function": "WndProc2 0x40EB50 (also WndProc1 fallback)",
+  "steps": [
+   "if raw vk == 0x90: drop",
+   "key-up class (even): keyCode 0x3A (F1) or 0x76 (']') -> FUN_0044AD80 (key-command dispatcher)",
+   "key-down class 7 (repeat): keyCode 0x11 ('N') && g_hotkeyCallback (0x466C7C): MessageBeep(0) + callback()",
+   "accelerator match FUN_00447010(event, 0x77, 0x28) -> FUN_0044AD80 (40-entry set, app-UI level)",
+   "gSkinInstalled && FUN_00446F60(event, 0x4669DC, 0x4669E0) -> appEventDispatch(0x30B block)",
+   "else winKeyDispatch(rec, event)"
+  ]
+ }
+}

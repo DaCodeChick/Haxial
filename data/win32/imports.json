@@ -1,0 +1,2585 @@
+{
+ "source": "static PE parse (tools/research/pe_imports.py) + Ghidra MCP xref sweep (get_xrefs_to over all IAT slots) + list_functions containment; session S3.0a, 2026-11-28",
+ "exe": "AppearanceEdit.exe 1.400 (594432 bytes)",
+ "image_base": "0x400000",
+ "dll_descriptors": [
+  {
+   "dll": "GDI32.dll",
+   "api_count": 1
+  },
+  {
+   "dll": "KERNEL32.dll",
+   "api_count": 46
+  },
+  {
+   "dll": "SHELL32.dll",
+   "api_count": 3
+  },
+  {
+   "dll": "USER32.dll",
+   "api_count": 58
+  },
+  {
+   "dll": "WINMM.dll",
+   "api_count": 0,
+   "note": "descriptor present, zero import entries (build artifact)"
+  },
+  {
+   "dll": "WSOCK32.dll",
+   "api_count": 0,
+   "note": "descriptor present, zero import entries (build artifact)"
+  },
+  {
+   "dll": "ole32.dll",
+   "api_count": 5
+  }
+ ],
+ "api_count": 113,
+ "unique_call_site_count": 324,
+ "imports": [
+  {
+   "dll": "GDI32",
+   "name": "SetDIBitsToDevice",
+   "iat_va": "0x48d280",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40d148",
+     "ref": "R",
+     "function": "winBlitDib"
+    },
+    {
+     "addr": "0x40e562",
+     "ref": "R",
+     "function": "dcBlitDib"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetVersionExA",
+   "iat_va": "0x48d288",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40ab1a",
+     "ref": "R",
+     "function": "FUN_0040aaf0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetModuleHandleW",
+   "iat_va": "0x48d28c",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40ab6f",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetProcAddress",
+   "iat_va": "0x48d290",
+   "call_site_count": 7,
+   "call_sites": [
+    {
+     "addr": "0x40ab85",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    },
+    {
+     "addr": "0x40ab9e",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    },
+    {
+     "addr": "0x40abb7",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    },
+    {
+     "addr": "0x40abcc",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    },
+    {
+     "addr": "0x40abe1",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    },
+    {
+     "addr": "0x40abf6",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    },
+    {
+     "addr": "0x40ac1b",
+     "ref": "R",
+     "function": "FUN_0040ab40"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "MultiByteToWideChar",
+   "iat_va": "0x48d294",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40adb0",
+     "ref": "R",
+     "function": "FUN_0040ad70"
+    },
+    {
+     "addr": "0x40ae4b",
+     "ref": "R",
+     "function": "FUN_0040ad70"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetLastError",
+   "iat_va": "0x48d298",
+   "call_site_count": 14,
+   "call_sites": [
+    {
+     "addr": "0x40c165",
+     "ref": "R",
+     "function": "windowCtor"
+    },
+    {
+     "addr": "0x41d7fa",
+     "ref": "R",
+     "function": "FUN_0041d7f0"
+    },
+    {
+     "addr": "0x41dade",
+     "ref": "R",
+     "function": "FUN_0041d9a0"
+    },
+    {
+     "addr": "0x452929",
+     "ref": "R",
+     "function": "FUN_00452910"
+    },
+    {
+     "addr": "0x419b1a",
+     "ref": "R",
+     "function": "fileOpenExt"
+    },
+    {
+     "addr": "0x41a6c8",
+     "ref": "R",
+     "function": "fileReadAt"
+    },
+    {
+     "addr": "0x41a743",
+     "ref": "R",
+     "function": "fileReadAt"
+    },
+    {
+     "addr": "0x41a77c",
+     "ref": "R",
+     "function": "fileReadAt"
+    },
+    {
+     "addr": "0x41a9a3",
+     "ref": "R",
+     "function": "fileWriteWhole"
+    },
+    {
+     "addr": "0x41953e",
+     "ref": "R",
+     "function": "fileOpen"
+    },
+    {
+     "addr": "0x41a84b",
+     "ref": "R",
+     "function": "FUN_0041a7d0"
+    },
+    {
+     "addr": "0x41a878",
+     "ref": "R",
+     "function": "FUN_0041a7d0"
+    },
+    {
+     "addr": "0x419900",
+     "ref": "R",
+     "function": "fileOpenMkDir"
+    },
+    {
+     "addr": "0x419f35",
+     "ref": "R",
+     "function": "fileCreate"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GlobalReAlloc",
+   "iat_va": "0x48d29c",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x41bd06",
+     "ref": "R",
+     "function": "memResize"
+    },
+    {
+     "addr": "0x40e482",
+     "ref": "R",
+     "function": "FUN_0040e450"
+    },
+    {
+     "addr": "0x41c863",
+     "ref": "R",
+     "function": "FUN_0041c760"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GlobalAlloc",
+   "iat_va": "0x48d2a0",
+   "call_site_count": 6,
+   "call_sites": [
+    {
+     "addr": "0x41bc69",
+     "ref": "R",
+     "function": "memAllocZeroed"
+    },
+    {
+     "addr": "0x41bbb9",
+     "ref": "R",
+     "function": "memAlloc"
+    },
+    {
+     "addr": "0x41bc0a",
+     "ref": "R",
+     "function": "memDup"
+    },
+    {
+     "addr": "0x40e493",
+     "ref": "R",
+     "function": "FUN_0040e450"
+    },
+    {
+     "addr": "0x41c79f",
+     "ref": "R",
+     "function": "FUN_0041c760"
+    },
+    {
+     "addr": "0x41cb5c",
+     "ref": "R",
+     "function": "FUN_0041cad0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetModuleHandleA",
+   "iat_va": "0x48d2a4",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x44576b",
+     "ref": "R",
+     "function": "entry"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "IsBadReadPtr",
+   "iat_va": "0x48d2a8",
+   "call_site_count": 7,
+   "call_sites": [
+    {
+     "addr": "0x414965",
+     "ref": "R",
+     "function": "FUN_00414890"
+    },
+    {
+     "addr": "0x413eeb",
+     "ref": "R",
+     "function": "FUN_00413ed0"
+    },
+    {
+     "addr": "0x413df5",
+     "ref": "R",
+     "function": "FUN_00413dd0"
+    },
+    {
+     "addr": "0x41405a",
+     "ref": "R",
+     "function": "FUN_00413fd0"
+    },
+    {
+     "addr": "0x44aff8",
+     "ref": "R",
+     "function": "FUN_0044afd0"
+    },
+    {
+     "addr": "0x44b007",
+     "ref": "R",
+     "function": "FUN_0044afd0"
+    },
+    {
+     "addr": "0x45247c",
+     "ref": "R",
+     "function": "FUN_004523b0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "FindFirstFileW",
+   "iat_va": "0x48d2ac",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x418ca4",
+     "ref": "R",
+     "function": "FUN_00418c10"
+    },
+    {
+     "addr": "0x41afbb",
+     "ref": "R",
+     "function": "FUN_0041af00"
+    },
+    {
+     "addr": "0x41ae2a",
+     "ref": "R",
+     "function": "FUN_0041ad30"
+    },
+    {
+     "addr": "0x41aca9",
+     "ref": "R",
+     "function": "FUN_0041ac60"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "FindClose",
+   "iat_va": "0x48d2b0",
+   "call_site_count": 5,
+   "call_sites": [
+    {
+     "addr": "0x418cd1",
+     "ref": "R",
+     "function": "FUN_00418c10"
+    },
+    {
+     "addr": "0x41b408",
+     "ref": "R",
+     "function": "FUN_0041af00"
+    },
+    {
+     "addr": "0x41ae3a",
+     "ref": "R",
+     "function": "FUN_0041ad30"
+    },
+    {
+     "addr": "0x41ad11",
+     "ref": "R",
+     "function": "FUN_0041ac60"
+    },
+    {
+     "addr": "0x41b4a8",
+     "ref": "R",
+     "function": "FUN_0041af00"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetFileAttributesW",
+   "iat_va": "0x48d2b4",
+   "call_site_count": 8,
+   "call_sites": [
+    {
+     "addr": "0x419cd0",
+     "ref": "R",
+     "function": "FUN_00419c10"
+    },
+    {
+     "addr": "0x419683",
+     "ref": "R",
+     "function": "FUN_00419600"
+    },
+    {
+     "addr": "0x419718",
+     "ref": "R",
+     "function": "FUN_00419600"
+    },
+    {
+     "addr": "0x419af4",
+     "ref": "R",
+     "function": "fileOpenExt"
+    },
+    {
+     "addr": "0x419481",
+     "ref": "R",
+     "function": "fileOpen"
+    },
+    {
+     "addr": "0x418d5a",
+     "ref": "R",
+     "function": "FUN_00418cf0"
+    },
+    {
+     "addr": "0x419820",
+     "ref": "R",
+     "function": "fileOpenMkDir"
+    },
+    {
+     "addr": "0x41a0c5",
+     "ref": "R",
+     "function": "FUN_00419fe0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetModuleFileNameW",
+   "iat_va": "0x48d2b8",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x41c1f1",
+     "ref": "R",
+     "function": "FUN_0041c1a0"
+    },
+    {
+     "addr": "0x41d9b8",
+     "ref": "R",
+     "function": "FUN_0041d9a0"
+    },
+    {
+     "addr": "0x41935c",
+     "ref": "R",
+     "function": "FUN_00419220"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "CreateFileW",
+   "iat_va": "0x48d2bc",
+   "call_site_count": 8,
+   "call_sites": [
+    {
+     "addr": "0x419ae2",
+     "ref": "R",
+     "function": "fileOpenExt"
+    },
+    {
+     "addr": "0x419b45",
+     "ref": "R",
+     "function": "fileOpenExt"
+    },
+    {
+     "addr": "0x41952d",
+     "ref": "R",
+     "function": "fileOpen"
+    },
+    {
+     "addr": "0x419569",
+     "ref": "R",
+     "function": "fileOpen"
+    },
+    {
+     "addr": "0x4198ef",
+     "ref": "R",
+     "function": "fileOpenMkDir"
+    },
+    {
+     "addr": "0x41992b",
+     "ref": "R",
+     "function": "fileOpenMkDir"
+    },
+    {
+     "addr": "0x419f24",
+     "ref": "R",
+     "function": "fileCreate"
+    },
+    {
+     "addr": "0x419f61",
+     "ref": "R",
+     "function": "fileCreate"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "CreateDirectoryW",
+   "iat_va": "0x48d2c0",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x41a0f3",
+     "ref": "R",
+     "function": "FUN_00419fe0"
+    },
+    {
+     "addr": "0x41a1ca",
+     "ref": "R",
+     "function": "FUN_00419fe0"
+    },
+    {
+     "addr": "0x41a1e6",
+     "ref": "R",
+     "function": "FUN_00419fe0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "RemoveDirectoryW",
+   "iat_va": "0x48d2c4",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41a1dd",
+     "ref": "R",
+     "function": "FUN_00419fe0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "CloseHandle",
+   "iat_va": "0x48d2c8",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41a2ba",
+     "ref": "R",
+     "function": "fileClose"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetVolumeInformationW",
+   "iat_va": "0x48d2cc",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41a527",
+     "ref": "R",
+     "function": "fileNameExtract"
+    },
+    {
+     "addr": "0x41b7e7",
+     "ref": "R",
+     "function": "FUN_0041b680"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetFileSize",
+   "iat_va": "0x48d2d0",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41a6bb",
+     "ref": "R",
+     "function": "fileReadAt"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "SetFilePointer",
+   "iat_va": "0x48d2d4",
+   "call_site_count": 6,
+   "call_sites": [
+    {
+     "addr": "0x41a738",
+     "ref": "R",
+     "function": "fileReadAt"
+    },
+    {
+     "addr": "0x41a928",
+     "ref": "R",
+     "function": "fileWriteWhole"
+    },
+    {
+     "addr": "0x41a945",
+     "ref": "R",
+     "function": "fileWriteWhole"
+    },
+    {
+     "addr": "0x41a840",
+     "ref": "R",
+     "function": "FUN_0041a7d0"
+    },
+    {
+     "addr": "0x41aa66",
+     "ref": "R",
+     "function": "FUN_0041a9e0"
+    },
+    {
+     "addr": "0x41aa83",
+     "ref": "R",
+     "function": "FUN_0041a9e0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "ReadFile",
+   "iat_va": "0x48d2d8",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41a772",
+     "ref": "R",
+     "function": "fileReadAt"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "WriteFile",
+   "iat_va": "0x48d2dc",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x41a95d",
+     "ref": "R",
+     "function": "fileWriteWhole"
+    },
+    {
+     "addr": "0x41a86e",
+     "ref": "R",
+     "function": "FUN_0041a7d0"
+    },
+    {
+     "addr": "0x41aa99",
+     "ref": "R",
+     "function": "FUN_0041a9e0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "SetEndOfFile",
+   "iat_va": "0x48d2e0",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41a934",
+     "ref": "R",
+     "function": "fileWriteWhole"
+    },
+    {
+     "addr": "0x41aa72",
+     "ref": "R",
+     "function": "FUN_0041a9e0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "FlushFileBuffers",
+   "iat_va": "0x48d2e4",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41a975",
+     "ref": "R",
+     "function": "fileWriteWhole"
+    },
+    {
+     "addr": "0x41aabd",
+     "ref": "R",
+     "function": "FUN_0041a9e0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetDriveTypeW",
+   "iat_va": "0x48d2e8",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41b778",
+     "ref": "R",
+     "function": "FUN_0041b680"
+    },
+    {
+     "addr": "0x41abec",
+     "ref": "R",
+     "function": "FUN_0041ab60"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "FindNextFileW",
+   "iat_va": "0x48d2ec",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41b3f4",
+     "ref": "R",
+     "function": "FUN_0041af00"
+    },
+    {
+     "addr": "0x41ad06",
+     "ref": "R",
+     "function": "FUN_0041ac60"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetFileInformationByHandle",
+   "iat_va": "0x48d2f0",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41adbf",
+     "ref": "R",
+     "function": "FUN_0041ad30"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetLogicalDriveStringsW",
+   "iat_va": "0x48d2f4",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41b698",
+     "ref": "R",
+     "function": "FUN_0041b680"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetDiskFreeSpaceW",
+   "iat_va": "0x48d2f8",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41b83a",
+     "ref": "R",
+     "function": "FUN_0041b680"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GlobalFree",
+   "iat_va": "0x48d2fc",
+   "call_site_count": 5,
+   "call_sites": [
+    {
+     "addr": "0x41bcb7",
+     "ref": "R",
+     "function": "memFree"
+    },
+    {
+     "addr": "0x41c8c6",
+     "ref": "R",
+     "function": "FUN_0041c880"
+    },
+    {
+     "addr": "0x41c8e6",
+     "ref": "R",
+     "function": "FUN_0041c880"
+    },
+    {
+     "addr": "0x41cc85",
+     "ref": "R",
+     "function": "FUN_0041cc50"
+    },
+    {
+     "addr": "0x41cca5",
+     "ref": "R",
+     "function": "FUN_0041cc50"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "ExitProcess",
+   "iat_va": "0x48d300",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41bf44",
+     "ref": "R",
+     "function": "shutdownApp"
+    },
+    {
+     "addr": "0x41db01",
+     "ref": "R",
+     "function": "FUN_0041d9a0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetSystemTimeAsFileTime",
+   "iat_va": "0x48d304",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x41c44b",
+     "ref": "R",
+     "function": "filetimeNow"
+    },
+    {
+     "addr": "0x41db47",
+     "ref": "R",
+     "function": "earlyInit"
+    },
+    {
+     "addr": "0x41c36f",
+     "ref": "R",
+     "function": "FUN_0041c360"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetTimeZoneInformation",
+   "iat_va": "0x48d308",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41c4d0",
+     "ref": "R",
+     "function": "tzOffsetMinutes"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GlobalLock",
+   "iat_va": "0x48d30c",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x41c7b9",
+     "ref": "R",
+     "function": "FUN_0041c760"
+    },
+    {
+     "addr": "0x41c940",
+     "ref": "R",
+     "function": "FUN_0041c900"
+    },
+    {
+     "addr": "0x41cb83",
+     "ref": "R",
+     "function": "FUN_0041cad0"
+    },
+    {
+     "addr": "0x41d11a",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GlobalUnlock",
+   "iat_va": "0x48d310",
+   "call_site_count": 5,
+   "call_sites": [
+    {
+     "addr": "0x41c857",
+     "ref": "R",
+     "function": "FUN_0041c760"
+    },
+    {
+     "addr": "0x41c9e8",
+     "ref": "R",
+     "function": "FUN_0041c900"
+    },
+    {
+     "addr": "0x41cc3c",
+     "ref": "R",
+     "function": "FUN_0041cad0"
+    },
+    {
+     "addr": "0x41d174",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    },
+    {
+     "addr": "0x41d148",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GlobalSize",
+   "iat_va": "0x48d314",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41c916",
+     "ref": "R",
+     "function": "FUN_0041c900"
+    },
+    {
+     "addr": "0x41d111",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "CreateMutexW",
+   "iat_va": "0x48d318",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41dad8",
+     "ref": "R",
+     "function": "FUN_0041d9a0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetCommandLineA",
+   "iat_va": "0x48d31c",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x445734",
+     "ref": "R",
+     "function": "entry"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "GetStartupInfoA",
+   "iat_va": "0x48d320",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x44574a",
+     "ref": "R",
+     "function": "entry"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "InitializeCriticalSection",
+   "iat_va": "0x48d324",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x452691",
+     "ref": "R",
+     "function": "FUN_00452660"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "EnterCriticalSection",
+   "iat_va": "0x48d328",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x44b46d",
+     "ref": "R",
+     "function": "FUN_0044b460"
+    },
+    {
+     "addr": "0x44b4ee",
+     "ref": "R",
+     "function": "FUN_0044b460"
+    },
+    {
+     "addr": "0x452957",
+     "ref": "R",
+     "function": "FUN_00452910"
+    },
+    {
+     "addr": "0x44b418",
+     "ref": "R",
+     "function": "FUN_0044b400"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "LeaveCriticalSection",
+   "iat_va": "0x48d32c",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x44b49c",
+     "ref": "R",
+     "function": "FUN_0044b460"
+    },
+    {
+     "addr": "0x44b51a",
+     "ref": "R",
+     "function": "FUN_0044b460"
+    },
+    {
+     "addr": "0x45296b",
+     "ref": "R",
+     "function": "FUN_00452910"
+    },
+    {
+     "addr": "0x44b42d",
+     "ref": "R",
+     "function": "FUN_0044b400"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "RtlUnwind",
+   "iat_va": "0x48d330",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x452b2a",
+     "ref": "I",
+     "function": "KERNEL32.DLL::RtlUnwind"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "TlsAlloc",
+   "iat_va": "0x48d334",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x4528e3",
+     "ref": "R",
+     "function": "FUN_004528d0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "TlsGetValue",
+   "iat_va": "0x48d338",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x45291b",
+     "ref": "R",
+     "function": "FUN_00452910"
+    },
+    {
+     "addr": "0x452ada",
+     "ref": "R",
+     "function": "FUN_00452ad0"
+    },
+    {
+     "addr": "0x452afa",
+     "ref": "R",
+     "function": "FUN_00452ad0"
+    }
+   ]
+  },
+  {
+   "dll": "KERNEL32",
+   "name": "TlsSetValue",
+   "iat_va": "0x48d33c",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x452a79",
+     "ref": "R",
+     "function": "FUN_00452910"
+    }
+   ]
+  },
+  {
+   "dll": "SHELL32",
+   "name": "Shell_NotifyIconW",
+   "iat_va": "0x48d344",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40b387",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b3d7",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    }
+   ]
+  },
+  {
+   "dll": "SHELL32",
+   "name": "ShellExecuteW",
+   "iat_va": "0x48d348",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41ba5c",
+     "ref": "R",
+     "function": "FUN_0041b9e0"
+    },
+    {
+     "addr": "0x44c4cd",
+     "ref": "R",
+     "function": "FUN_0044c300"
+    }
+   ]
+  },
+  {
+   "dll": "SHELL32",
+   "name": "DragQueryFileW",
+   "iat_va": "0x48d34c",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x447187",
+     "ref": "R",
+     "function": "FUN_00447120"
+    },
+    {
+     "addr": "0x447442",
+     "ref": "R",
+     "function": "FUN_004473e0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetSystemMetrics",
+   "iat_va": "0x48d354",
+   "call_site_count": 5,
+   "call_sites": [
+    {
+     "addr": "0x40acf0",
+     "ref": "R",
+     "function": "FUN_0040aca0"
+    },
+    {
+     "addr": "0x40ad3b",
+     "ref": "R",
+     "function": "FUN_0040ad00"
+    },
+    {
+     "addr": "0x40ad47",
+     "ref": "R",
+     "function": "FUN_0040ad00"
+    },
+    {
+     "addr": "0x40ae02",
+     "ref": "R",
+     "function": "FUN_0040ad70"
+    },
+    {
+     "addr": "0x40ae0d",
+     "ref": "R",
+     "function": "FUN_0040ad70"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "IsIconic",
+   "iat_va": "0x48d358",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40b419",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetWindowPlacement",
+   "iat_va": "0x48d35c",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40c8a3",
+     "ref": "R",
+     "function": "FUN_0040c810"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetWindowRect",
+   "iat_va": "0x48d360",
+   "call_site_count": 6,
+   "call_sites": [
+    {
+     "addr": "0x40b2f3",
+     "ref": "R",
+     "function": "FUN_0040b1d0"
+    },
+    {
+     "addr": "0x40c87d",
+     "ref": "R",
+     "function": "FUN_0040c810"
+    },
+    {
+     "addr": "0x40c785",
+     "ref": "R",
+     "function": "FUN_0040c720"
+    },
+    {
+     "addr": "0x40e1a7",
+     "ref": "R",
+     "function": "FUN_0040e170"
+    },
+    {
+     "addr": "0x40eeff",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40f4fa",
+     "ref": "R",
+     "function": "FUN_0040f4b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SystemParametersInfoA",
+   "iat_va": "0x48d364",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40ade8",
+     "ref": "R",
+     "function": "FUN_0040ad70"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetTopWindow",
+   "iat_va": "0x48d368",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40b2d7",
+     "ref": "R",
+     "function": "FUN_0040b1d0"
+    },
+    {
+     "addr": "0x40cce2",
+     "ref": "R",
+     "function": "FUN_0040cc70"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "IsWindowVisible",
+   "iat_va": "0x48d36c",
+   "call_site_count": 10,
+   "call_sites": [
+    {
+     "addr": "0x40b2e4",
+     "ref": "R",
+     "function": "FUN_0040b1d0"
+    },
+    {
+     "addr": "0x40c5fc",
+     "ref": "R",
+     "function": "nodeNotify"
+    },
+    {
+     "addr": "0x40cbfa",
+     "ref": "R",
+     "function": "textWidgetStateGet"
+    },
+    {
+     "addr": "0x40cd52",
+     "ref": "R",
+     "function": "FUN_0040cd10"
+    },
+    {
+     "addr": "0x40cdeb",
+     "ref": "R",
+     "function": "textObjInvalidateRect"
+    },
+    {
+     "addr": "0x40f31b",
+     "ref": "R",
+     "function": "winMetricsResync"
+    },
+    {
+     "addr": "0x40cca8",
+     "ref": "R",
+     "function": "FUN_0040cc70"
+    },
+    {
+     "addr": "0x40c4f1",
+     "ref": "R",
+     "function": "FUN_0040c420"
+    },
+    {
+     "addr": "0x40ea9a",
+     "ref": "R",
+     "function": "winPrePaint"
+    },
+    {
+     "addr": "0x40c706",
+     "ref": "R",
+     "function": "FUN_0040c6d0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetWindow",
+   "iat_va": "0x48d370",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40b31c",
+     "ref": "R",
+     "function": "FUN_0040b1d0"
+    },
+    {
+     "addr": "0x40cd49",
+     "ref": "R",
+     "function": "FUN_0040cd10"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "ShowWindow",
+   "iat_va": "0x48d374",
+   "call_site_count": 9,
+   "call_sites": [
+    {
+     "addr": "0x40c64a",
+     "ref": "R",
+     "function": "nodeNotify"
+    },
+    {
+     "addr": "0x40c6a6",
+     "ref": "R",
+     "function": "nodeNotify"
+    },
+    {
+     "addr": "0x40b3a6",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b3b4",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b3e5",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b3f3",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b42b",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b4e3",
+     "ref": "R",
+     "function": "FUN_0040b4b0"
+    },
+    {
+     "addr": "0x40b52a",
+     "ref": "R",
+     "function": "FUN_0040b4b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetFocus",
+   "iat_va": "0x48d378",
+   "call_site_count": 6,
+   "call_sites": [
+    {
+     "addr": "0x40c332",
+     "ref": "R",
+     "function": "nodeDestroy"
+    },
+    {
+     "addr": "0x40c69d",
+     "ref": "R",
+     "function": "nodeNotify"
+    },
+    {
+     "addr": "0x40b40b",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b443",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b725",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40ddbc",
+     "ref": "R",
+     "function": "winMouseDown"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "PostMessageW",
+   "iat_va": "0x48d37c",
+   "call_site_count": 8,
+   "call_sites": [
+    {
+     "addr": "0x40b478",
+     "ref": "R",
+     "function": "FUN_0040b360"
+    },
+    {
+     "addr": "0x40b6f7",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40f107",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40f149",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40f160",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40f19c",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40f1b0",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40b511",
+     "ref": "R",
+     "function": "FUN_0040b4b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "BeginPaint",
+   "iat_va": "0x48d380",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40b698",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40ec8c",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "EndPaint",
+   "iat_va": "0x48d384",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40b6ae",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40ecf8",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "DefWindowProcW",
+   "iat_va": "0x48d388",
+   "call_site_count": 5,
+   "call_sites": [
+    {
+     "addr": "0x40b708",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40b9ac",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40eb84",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40ee0c",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    },
+    {
+     "addr": "0x40f1f8",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetWindowPos",
+   "iat_va": "0x48d38c",
+   "call_site_count": 6,
+   "call_sites": [
+    {
+     "addr": "0x40c7b8",
+     "ref": "R",
+     "function": "FUN_0040c720"
+    },
+    {
+     "addr": "0x40f2e6",
+     "ref": "R",
+     "function": "winMetricsResync"
+    },
+    {
+     "addr": "0x40b824",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40b8d6",
+     "ref": "R",
+     "function": "FUN_0040b590"
+    },
+    {
+     "addr": "0x40e214",
+     "ref": "R",
+     "function": "FUN_0040e170"
+    },
+    {
+     "addr": "0x40e2b5",
+     "ref": "R",
+     "function": "FUN_0040e170"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "LoadImageA",
+   "iat_va": "0x48d390",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40ba0b",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    },
+    {
+     "addr": "0x40ba2b",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "LoadIconA",
+   "iat_va": "0x48d394",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40ba41",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "RegisterClassExW",
+   "iat_va": "0x48d398",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40ba7a",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    },
+    {
+     "addr": "0x40bbc3",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "CreateWindowExW",
+   "iat_va": "0x48d39c",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40bb01",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    },
+    {
+     "addr": "0x40c159",
+     "ref": "R",
+     "function": "windowCtor"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "LoadIconW",
+   "iat_va": "0x48d3a0",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40bb93",
+     "ref": "R",
+     "function": "FUN_0040b9c0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetWindowTextW",
+   "iat_va": "0x48d3a4",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40bc58",
+     "ref": "R",
+     "function": "FUN_0040bc10"
+    },
+    {
+     "addr": "0x40c4ea",
+     "ref": "R",
+     "function": "FUN_0040c420"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetClientRect",
+   "iat_va": "0x48d3a8",
+   "call_site_count": 8,
+   "call_sites": [
+    {
+     "addr": "0x40ce05",
+     "ref": "R",
+     "function": "textObjInvalidateRect"
+    },
+    {
+     "addr": "0x40c503",
+     "ref": "R",
+     "function": "FUN_0040c420"
+    },
+    {
+     "addr": "0x40bf28",
+     "ref": "R",
+     "function": "FUN_0040bed0"
+    },
+    {
+     "addr": "0x40cfe2",
+     "ref": "R",
+     "function": "winBlitDib"
+    },
+    {
+     "addr": "0x40eaf1",
+     "ref": "R",
+     "function": "winPrePaint"
+    },
+    {
+     "addr": "0x40e586",
+     "ref": "R",
+     "function": "winChromePaint"
+    },
+    {
+     "addr": "0x40de02",
+     "ref": "R",
+     "function": "winMouseDown"
+    },
+    {
+     "addr": "0x40e3e2",
+     "ref": "R",
+     "function": "FUN_0040e170"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "InvalidateRect",
+   "iat_va": "0x48d3ac",
+   "call_site_count": 7,
+   "call_sites": [
+    {
+     "addr": "0x40ce73",
+     "ref": "R",
+     "function": "textObjInvalidateRect"
+    },
+    {
+     "addr": "0x40c7eb",
+     "ref": "R",
+     "function": "FUN_0040c720"
+    },
+    {
+     "addr": "0x40f32c",
+     "ref": "R",
+     "function": "winMetricsResync"
+    },
+    {
+     "addr": "0x40c524",
+     "ref": "R",
+     "function": "FUN_0040c420"
+    },
+    {
+     "addr": "0x40bf62",
+     "ref": "R",
+     "function": "FUN_0040bed0"
+    },
+    {
+     "addr": "0x40bf8e",
+     "ref": "R",
+     "function": "FUN_0040bed0"
+    },
+    {
+     "addr": "0x40e2c2",
+     "ref": "R",
+     "function": "FUN_0040e170"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetFocus",
+   "iat_va": "0x48d3b0",
+   "call_site_count": 6,
+   "call_sites": [
+    {
+     "addr": "0x40c233",
+     "ref": "R",
+     "function": "windowCtor"
+    },
+    {
+     "addr": "0x40c319",
+     "ref": "R",
+     "function": "nodeDestroy"
+    },
+    {
+     "addr": "0x40c684",
+     "ref": "R",
+     "function": "nodeNotify"
+    },
+    {
+     "addr": "0x40cc10",
+     "ref": "R",
+     "function": "textWidgetStateGet"
+    },
+    {
+     "addr": "0x40ea7f",
+     "ref": "R",
+     "function": "winPrePaint"
+    },
+    {
+     "addr": "0x40f173",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "DestroyWindow",
+   "iat_va": "0x48d3b4",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40c366",
+     "ref": "R",
+     "function": "nodeDestroy"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "BringWindowToTop",
+   "iat_va": "0x48d3b8",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40c63c",
+     "ref": "R",
+     "function": "nodeNotify"
+    },
+    {
+     "addr": "0x40ccf6",
+     "ref": "R",
+     "function": "FUN_0040cc70"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetDC",
+   "iat_va": "0x48d3bc",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40d124",
+     "ref": "R",
+     "function": "winBlitDib"
+    },
+    {
+     "addr": "0x40eade",
+     "ref": "R",
+     "function": "winPrePaint"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "ReleaseDC",
+   "iat_va": "0x48d3c0",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40d152",
+     "ref": "R",
+     "function": "winBlitDib"
+    },
+    {
+     "addr": "0x40eb10",
+     "ref": "R",
+     "function": "winPrePaint"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "ReleaseCapture",
+   "iat_va": "0x48d3c4",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x40d221",
+     "ref": "R",
+     "function": "FUN_0040d1c0"
+    },
+    {
+     "addr": "0x40d271",
+     "ref": "R",
+     "function": "FUN_0040d1c0"
+    },
+    {
+     "addr": "0x40eea1",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetCapture",
+   "iat_va": "0x48d3c8",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x40d22a",
+     "ref": "R",
+     "function": "FUN_0040d1c0"
+    },
+    {
+     "addr": "0x40d27a",
+     "ref": "R",
+     "function": "FUN_0040d1c0"
+    },
+    {
+     "addr": "0x40ee74",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetKeyboardState",
+   "iat_va": "0x48d3cc",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40d8d4",
+     "ref": "R",
+     "function": "FUN_0040d870"
+    },
+    {
+     "addr": "0x40da76",
+     "ref": "R",
+     "function": "FUN_0040da60"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "ToUnicode",
+   "iat_va": "0x48d3d0",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40d992",
+     "ref": "R",
+     "function": "FUN_0040d870"
+    },
+    {
+     "addr": "0x40f90a",
+     "ref": "R",
+     "function": "FUN_0040f820"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "MessageBeep",
+   "iat_va": "0x48d3d4",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x44b225",
+     "ref": "R",
+     "function": "FUN_0044b220"
+    },
+    {
+     "addr": "0x40efab",
+     "ref": "R",
+     "function": "FUN_0040eb50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "MapVirtualKeyW",
+   "iat_va": "0x48d3d8",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x40f83f",
+     "ref": "R",
+     "function": "FUN_0040f820"
+    },
+    {
+     "addr": "0x40f86e",
+     "ref": "R",
+     "function": "FUN_0040f820"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "PeekMessageW",
+   "iat_va": "0x48d3dc",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41be15",
+     "ref": "R",
+     "function": "mainMessageLoop"
+    },
+    {
+     "addr": "0x41be91",
+     "ref": "R",
+     "function": "mainMessageLoop"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetMessageW",
+   "iat_va": "0x48d3e0",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41be2a",
+     "ref": "R",
+     "function": "mainMessageLoop"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "DispatchMessageW",
+   "iat_va": "0x48d3e4",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41be42",
+     "ref": "R",
+     "function": "mainMessageLoop"
+    },
+    {
+     "addr": "0x41be9f",
+     "ref": "R",
+     "function": "mainMessageLoop"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "DdeCmpStringHandles",
+   "iat_va": "0x48d3e8",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x41bf81",
+     "ref": "R",
+     "function": "FUN_0041bf50"
+    },
+    {
+     "addr": "0x41bf93",
+     "ref": "R",
+     "function": "FUN_0041bf50"
+    },
+    {
+     "addr": "0x41bfa9",
+     "ref": "R",
+     "function": "FUN_0041bf50"
+    },
+    {
+     "addr": "0x41c053",
+     "ref": "R",
+     "function": "FUN_0041bf50"
+    }
+   ],
+   "note": "call sites corrected 2026-11-28: original sweep attributed the in-.text import thunks (0x44BE5C-62, 0x44C4E0-F2) as call sites; true callers found via thunk xrefs"
+  },
+  {
+   "dll": "USER32",
+   "name": "DdeGetData",
+   "iat_va": "0x48d3ec",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41bfde",
+     "ref": "R",
+     "function": "FUN_0041bf50"
+    }
+   ],
+   "note": "call sites corrected 2026-11-28: original sweep attributed the in-.text import thunks (0x44BE5C-62, 0x44C4E0-F2) as call sites; true callers found via thunk xrefs"
+  },
+  {
+   "dll": "USER32",
+   "name": "DdeInitializeW",
+   "iat_va": "0x48d3f0",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41c1d6",
+     "ref": "R",
+     "function": "FUN_0041c1a0"
+    }
+   ],
+   "note": "call sites corrected 2026-11-28: original sweep attributed the in-.text import thunks (0x44BE5C-62, 0x44C4E0-F2) as call sites; true callers found via thunk xrefs"
+  },
+  {
+   "dll": "USER32",
+   "name": "DdeCreateStringHandleA",
+   "iat_va": "0x48d3f4",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41c251",
+     "ref": "R",
+     "function": "FUN_0041c1a0"
+    },
+    {
+     "addr": "0x41c26b",
+     "ref": "R",
+     "function": "FUN_0041c1a0"
+    }
+   ],
+   "note": "call sites corrected 2026-11-28: original sweep attributed the in-.text import thunks (0x44BE5C-62, 0x44C4E0-F2) as call sites; true callers found via thunk xrefs"
+  },
+  {
+   "dll": "USER32",
+   "name": "DdeCreateStringHandleW",
+   "iat_va": "0x48d3f8",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41c281",
+     "ref": "R",
+     "function": "FUN_0041c1a0"
+    }
+   ],
+   "note": "call sites corrected 2026-11-28: original sweep attributed the in-.text import thunks (0x44BE5C-62, 0x44C4E0-F2) as call sites; true callers found via thunk xrefs"
+  },
+  {
+   "dll": "USER32",
+   "name": "DdeNameService",
+   "iat_va": "0x48d3fc",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41c29a",
+     "ref": "R",
+     "function": "FUN_0041c1a0"
+    }
+   ],
+   "note": "call sites corrected 2026-11-28: original sweep attributed the in-.text import thunks (0x44BE5C-62, 0x44C4E0-F2) as call sites; true callers found via thunk xrefs"
+  },
+  {
+   "dll": "USER32",
+   "name": "PostThreadMessageW",
+   "iat_va": "0x48d400",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x44b446",
+     "ref": "R",
+     "function": "FUN_0044b400"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetTimer",
+   "iat_va": "0x48d404",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41c59c",
+     "ref": "R",
+     "function": "timerCreate"
+    },
+    {
+     "addr": "0x41c6cc",
+     "ref": "R",
+     "function": "timerReset"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "KillTimer",
+   "iat_va": "0x48d408",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x41c641",
+     "ref": "R",
+     "function": "timerDestroy"
+    },
+    {
+     "addr": "0x41c73a",
+     "ref": "R",
+     "function": "timerOneShotStop"
+    },
+    {
+     "addr": "0x41c6a6",
+     "ref": "R",
+     "function": "timerReset"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "OpenClipboard",
+   "iat_va": "0x48d40c",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x41c8bb",
+     "ref": "R",
+     "function": "FUN_0041c880"
+    },
+    {
+     "addr": "0x41ca47",
+     "ref": "R",
+     "function": "FUN_0041ca30"
+    },
+    {
+     "addr": "0x41cc7a",
+     "ref": "R",
+     "function": "FUN_0041cc50"
+    },
+    {
+     "addr": "0x41d0da",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "EmptyClipboard",
+   "iat_va": "0x48d410",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41c8d2",
+     "ref": "R",
+     "function": "FUN_0041c880"
+    },
+    {
+     "addr": "0x41cc91",
+     "ref": "R",
+     "function": "FUN_0041cc50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetClipboardData",
+   "iat_va": "0x48d414",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41c8db",
+     "ref": "R",
+     "function": "FUN_0041c880"
+    },
+    {
+     "addr": "0x41cc9a",
+     "ref": "R",
+     "function": "FUN_0041cc50"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "CloseClipboard",
+   "iat_va": "0x48d418",
+   "call_site_count": 9,
+   "call_sites": [
+    {
+     "addr": "0x41c8f0",
+     "ref": "R",
+     "function": "FUN_0041c880"
+    },
+    {
+     "addr": "0x41ca6c",
+     "ref": "R",
+     "function": "FUN_0041ca30"
+    },
+    {
+     "addr": "0x41cab5",
+     "ref": "R",
+     "function": "FUN_0041ca30"
+    },
+    {
+     "addr": "0x41ccb0",
+     "ref": "R",
+     "function": "FUN_0041cc50"
+    },
+    {
+     "addr": "0x41d0fe",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    },
+    {
+     "addr": "0x41d124",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    },
+    {
+     "addr": "0x41d17a",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    },
+    {
+     "addr": "0x41ca90",
+     "ref": "R",
+     "function": "FUN_0041ca30"
+    },
+    {
+     "addr": "0x41d14e",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetClipboardData",
+   "iat_va": "0x48d41c",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41ca62",
+     "ref": "R",
+     "function": "FUN_0041ca30"
+    },
+    {
+     "addr": "0x41d0f2",
+     "ref": "R",
+     "function": "FUN_0041d0b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "CreateCursor",
+   "iat_va": "0x48d420",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41d379",
+     "ref": "R",
+     "function": "FUN_0041d190"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetCursor",
+   "iat_va": "0x48d424",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41d396",
+     "ref": "R",
+     "function": "cursorCacheReset"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "DestroyCursor",
+   "iat_va": "0x48d428",
+   "call_site_count": 4,
+   "call_sites": [
+    {
+     "addr": "0x41d491",
+     "ref": "R",
+     "function": "FUN_0041d400"
+    },
+    {
+     "addr": "0x41d3b6",
+     "ref": "R",
+     "function": "cursorCacheReset"
+    },
+    {
+     "addr": "0x41d3e4",
+     "ref": "R",
+     "function": "cursorCacheReset"
+    },
+    {
+     "addr": "0x41d4eb",
+     "ref": "R",
+     "function": "FUN_0041d4b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "SetCursor",
+   "iat_va": "0x48d42c",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41d476",
+     "ref": "R",
+     "function": "FUN_0041d400"
+    },
+    {
+     "addr": "0x41d4d6",
+     "ref": "R",
+     "function": "FUN_0041d4b0"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetDoubleClickTime",
+   "iat_va": "0x48d430",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41d513",
+     "ref": "R",
+     "function": "FUN_0041d510"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "GetCursorPos",
+   "iat_va": "0x48d434",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41d526",
+     "ref": "R",
+     "function": "FUN_0041d520"
+    }
+   ]
+  },
+  {
+   "dll": "USER32",
+   "name": "MessageBoxA",
+   "iat_va": "0x48d438",
+   "call_site_count": 2,
+   "call_sites": [
+    {
+     "addr": "0x41daf9",
+     "ref": "R",
+     "function": "FUN_0041d9a0"
+    },
+    {
+     "addr": "0x452b14",
+     "ref": "R",
+     "function": "FUN_00452ad0"
+    }
+   ]
+  },
+  {
+   "dll": "OLE32",
+   "name": "RegisterDragDrop",
+   "iat_va": "0x48d448",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40c1ba",
+     "ref": "R",
+     "function": "windowCtor"
+    }
+   ]
+  },
+  {
+   "dll": "OLE32",
+   "name": "RevokeDragDrop",
+   "iat_va": "0x48d44c",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x40c34d",
+     "ref": "R",
+     "function": "nodeDestroy"
+    }
+   ]
+  },
+  {
+   "dll": "OLE32",
+   "name": "CoCreateInstance",
+   "iat_va": "0x48d450",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x418af4",
+     "ref": "R",
+     "function": "FUN_00418ac0"
+    }
+   ]
+  },
+  {
+   "dll": "OLE32",
+   "name": "OleInitialize",
+   "iat_va": "0x48d454",
+   "call_site_count": 1,
+   "call_sites": [
+    {
+     "addr": "0x41db65",
+     "ref": "R",
+     "function": "earlyInit"
+    }
+   ]
+  },
+  {
+   "dll": "OLE32",
+   "name": "ReleaseStgMedium",
+   "iat_va": "0x48d458",
+   "call_site_count": 3,
+   "call_sites": [
+    {
+     "addr": "0x447230",
+     "ref": "R",
+     "function": "FUN_004471f0"
+    },
+    {
+     "addr": "0x44732d",
+     "ref": "R",
+     "function": "FUN_00447260"
+    },
+    {
+     "addr": "0x447304",
+     "ref": "R",
+     "function": "FUN_00447260"
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "date": "2026-11-28",
+   "what": "DDE import call-site attribution fixed (6 entries). The W1 sweep found references to IAT slots inside in-.text thunks; true call sites: DdeCmpStringHandles/DdeGetData <- FUN_0041bf50 (DDE transaction callback); DdeInitializeW/DdeCreateStringHandleA/W/DdeNameService <- FUN_0041c1a0 (DDE service registration).",
+   "apis": [
+    "DdeCmpStringHandles",
+    "DdeGetData",
+    "DdeInitializeW",
+    "DdeCreateStringHandleA",
+    "DdeCreateStringHandleW",
+    "DdeNameService"
+   ]
+  }
+ ]
+}

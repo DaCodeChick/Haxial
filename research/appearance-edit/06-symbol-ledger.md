@@ -1336,3 +1336,117 @@ nodeNotify, miscPartStateFill, tikbRender, tikbPaint, winChromePaint).
 ### Parameter audit (V2.1–V3 functions, 16)
 7 changed & verified, 3 already correct, 6 deferred (reasons in doc 27 §5).
 Locals: deferred (nonblocking).
+
+## S3.0a — Win32 platform integration audit (2026-11-28; doc 28)
+
+All changes below: program-local, evidence-backed (decompile + disassembly),
+batch-applied via rename_symbols_batch / set_data_type /
+set_function_prototype / set_comment; **all read-back verified**; project
+saved (`haxial.gpr`, saved_files 0 pending).
+
+### Functions (31 renames)
+| Addr | Old | New | Evidence (doc 28 §) |
+|---|---|---|---|
+| 0x40B360 | FUN_0040b360 | trayToggle | §11.4 — NIM_ADD/DELETE, SW_*, edge broadcast; disasm-verified |
+| 0x40B4B0 | FUN_0040b4b0 | trayMenuCommand | §11.4 — menu ID dispatch 100/0x65/0x66/0x67/0x68/0x69 |
+| 0x43BB10 | FUN_0043bb10 | quitDecision | §5.1 — g_quitRequested + quitCallback/quitSetFlag |
+| 0x43BB00 | FUN_0043bb00 | quitSetFlag | §5.1 — `g_quitFlag = true` body |
+| 0x43BB70 | FUN_0043bb70 | quitCallbackRegister | §5.1 — setter 0x46693C/0x466940; caller appRun 0x403D5F |
+| 0x447120 | FUN_00447120 | dndQueryFileCount | §11.3 — QueryGetData CF_HDROP + DragQueryFileW count |
+| 0x4473E0 | FUN_004473e0 | dndOpenDroppedFile | §11.3 — DragQueryFileW path + fileOpen |
+| 0x41C2B0 | FUN_0041c2b0 | appCallbackRegister | §5.1/§11.2 — 0x466934/938 + ddeServiceInit + first-run timer |
+| 0x41C1A0 | FUN_0041c1a0 | ddeServiceInit | §11.2 — DdeInitializeW + advertise (inverted condition, disasm 0x41C1DB) |
+| 0x41BF50 | FUN_0041bf50 | ddeTransactionCallback | §11.2 — handshake 0x1062 + System/WWW_OpenURL topics |
+| 0x41C170 | FUN_0041c170 | deferredFirstRunTick | §5.1 — 100ms timer self-destroy + g_ddeCmdPending gate + firstRunOpen |
+| 0x41BD30 | FUN_0041bd30 | firstRunOpen | §5.1 — cmd-line file open / initial window |
+| 0x41C880 | FUN_0041c880 | clipboardSetText | §11.1 — SetClipboardData(0x0D) |
+| 0x41CA30 | FUN_0041ca30 | clipboardGetText | §11.1 — GetClipboardData(0x0D) |
+| 0x41D190 | FUN_0041d190 | cursorCreateFromMsi | §10.2 — %MSI type-2 2bpp → CreateCursor |
+| 0x44C1C0 | FUN_0044c1c0 | urlClassifyPeer | §11.4 — www./TLD strip (KDX peer canonicalization) |
+| 0x44C300 | FUN_0044c300 | urlOpenShell | §11.4 — ftp./kdx./mailto/http + ShellExecuteW |
+| 0x44B400 | FUN_0044b400 | threadBridgePost | §11.5 — PostThreadMessageW(tid, 0x4A0) |
+| 0x44B460 | FUN_0044b460 | threadBridgeDrain | §11.5 — CS queue drain on main thread |
+| 0x40F7C0 | FUN_0040f7c0 | tokenCallbackRun | §5.4 — loop case 0x312 |
+| 0x40BC70 | FUN_0040bc70 | edgeCallbackDeliver | §5.4 — loop case 0x48F |
+| 0x41BA70 | FUN_0041ba70 | deferredEventFlush | §5.4 — loop case 0x496 tail (code 0x21) |
+| 0x40B490 | FUN_0040b490 | windowFindByHwnd | §7.1 — WndProc2 pre-check |
+| 0x40BE80 | FUN_0040be80 | windowActivateUpdate | §7.1 — WM_ACTIVATE window-level (body pending) |
+| 0x40E170 | FUN_0040e170 | windowDragMove | §7.1/§6.3 — WM_MOUSEMOVE + SetWindowPos×2 |
+| 0x40D870 | FUN_0040d870 | keyEventConvert | §9.2 — ToUnicode + VK table + classes 5/6/7 |
+| 0x40DA60 | FUN_0040da60 | pointerEventConvert | §9.3 — press/release/move/wheel + btn 1-3 |
+| 0x41C410 | FUN_0041c410 | eventTimestampMs | §9.2 — QPC→ms via FUN_0041C360/0044C500 |
+| 0x40AB40 | FUN_0040ab40 | lateApiResolve | §5.1 — 7× GetProcAddress after GetModuleHandleW |
+| 0x40AAf0 | FUN_0040aaf0 | osVersionCheck | §5.1 — GetVersionExA Win95+ gate |
+| 0x418AC0 | FUN_00418ac0 | oleInPlaceViewCreate | §11.3 — CoCreateInstance (IIDs verified raw) |
+
+Not renamed (intentionally): DDE import thunks (USER32.DLL:: names at
+0x44BE5C-62, 0x44C4E0-F2 — Ghidra auto import-thunk records); RtlUnwind
+(0x452B2A, SEH helper); FUN_0044AD80/FUN_00447010/FUN_00446F60/
+FUN_0043BB90/FUN_0041CC50/FUN_0041D0B0/FUN_0040D1C0 — pending decodes
+(doc 28 §15), no semantic rename without evidence.
+
+### Data symbols (35 labels)
+0x466298 g_lastFocusLostRec · 0x4662A6 g_appEdgeState · 0x4662A7
+g_appEdgeLastDelivered · 0x4662AC g_mainWinHwnd · 0x4662B4 g_trayNid ·
+0x46634C g_trayActive · 0x466370 g_edgeCallback · 0x466374
+g_edgeCallbackCtx · 0x466378 g_vkToKeyCode · 0x466578 g_menuObj ·
+0x46657C g_utilEventCtx · 0x4665F0 g_win2EventCtx · 0x46661C
+g_tokenCallbackList · 0x466934 g_extOpenCallback · 0x466938 g_extOpenCtx
+· 0x46693C g_quitCallback · 0x466940 g_quitCtx · 0x466945
+g_quitRequested · 0x466948 g_newWindowToken · 0x466BA9
+g_firstRunPending · 0x466BB0 g_ddeServiceHsz · 0x466BB4
+g_ddeTopicSystemHsz · 0x466BB8 g_ddeTopicOpenUrlHsz · 0x466BBC
+g_ddeCmdBufPtr · 0x466BC0 g_ddeCmdLen · 0x466BC4 g_ddeCmdPending ·
+0x466C7C g_hotkeyCallback · 0x47A5A0 g_threadBridgeList · 0x47A5B0
+g_threadBridgeQueueHead · 0x47A5C0 g_threadBridgeEnabled · 0x47A5C4
+g_threadBridgeTid · 0x47B274 g_shellOpenVerb · 0x47B284 g_shellOpenDir ·
+0x47B288 g_urlOpenCallback · 0x48E0E1 g_ddeInitialized
+(1 rename + 35 labels = 35 successful data renames total.)
+
+### Types created (3, category /haxial) + applied
+- haxKeyEvent (24B) — applied as param type of keyEventConvert (verified in re-decompile)
+- haxPointerEvent (28B) — applied as param type of pointerEventConvert (verified in re-decompile)
+- threadBridgeItem (24B) — created; 0x47A5B0 typed undefined4* (qualified pointer type not resolvable by tool; recorded)
+- 35 set_data_type applications on globals (byte/uint/ushort*/undefined4*/
+  CRITICAL_SECTION/byte[N]/wchar_t[8]); failures fixed: NOTIFYICONDATAW &
+  HWND & wchar_t* unavailable → byte[52]/undefined4*/ushort* equivalents.
+
+### Prototypes (8, all read-back verified with named params)
+keyEventConvert(uint,uint,uint,haxKeyEvent*) ·
+pointerEventConvert(uint,uint,uint,haxPointerEvent*) ·
+ddeTransactionCallback(uint, uint ddeMsg, undefined4 hszTopic,
+undefined4 hszItem, undefined4 hszService, undefined4 hdata) ·
+trayToggle(char mode) → HWND ·
+appCallbackRegister(uint unused, uint ddeFlag, uint extOpenCb,
+uint extOpenCtx, uint opts) · ddeServiceInit(uint cb, uint flag) → uint ·
+threadBridgePost(void) → int · quitDecision(void) → undefined4
+Note: ddeTransactionCallback re-decompiled as __fastcall (Ghidra inference
+artifact from the pre-existing fastcall analysis); the 6-parameter DDEML
+callback mapping is what matters and is preserved.
+
+### Comments (22, EOL at entry addresses, spot-verified)
+trayToggle, trayMenuCommand, quitDecision, appCallbackRegister,
+ddeServiceInit, ddeTransactionCallback, urlOpenShell, urlClassifyPeer,
+threadBridgePost, threadBridgeDrain, keyEventConvert,
+pointerEventConvert, tokenCallbackRun, edgeCallbackDeliver,
+deferredEventFlush, cursorCreateFromMsi, clipboardSetText,
+clipboardGetText, dndQueryFileCount, dndOpenDroppedFile,
+oleInPlaceViewCreate, appEventDispatch (0x43BB90).
+
+### Corrections logged this session
+- **imports.json DDE call-site attribution** (6 entries) fixed from
+  thunk addresses to true callers (0x41BF50 / 0x41C1A0); correction
+  recorded in the JSON `corrections[]` field.
+- **Loop switch misread retracted**: intermediate S3.0a note (cases
+  0x18F/0x19/0x1C/0x23) was a cumulative-subtract misread; S2 ledger
+  values 0x12/0x312/0x48F/0x496/0x4A0 CONFIRMED (doc 28 §5.2).
+- **WndProc1 matrix 0x100/0x104** corrected from WM_NCCALCSIZE/COMMAND
+  to WM_KEYDOWN/SYSKEYDOWN (doc 28 §7.3).
+- Class-name format strings re-read from raw bytes: `%sstdwinskbclass%s`
+  / `%sstdwinclass%s` (decompiler had rendered `%sstdwintskbclass%%`).
+
+### Immutable literal/static string-reference symbols
+No string-literal renaming performed in S3.0a (all renames above are
+functions/globals with decoded semantics). Menu item strings, the
+"WM_ENTERMENULOOP…" dev message, and URL prefix literals remain
+untouched per the immutable-literal exception.

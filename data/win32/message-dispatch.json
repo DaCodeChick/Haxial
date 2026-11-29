@@ -1,0 +1,83 @@
+{
+  "source": "S3.0a W4/W11 - AppearanceEdit.exe 1.400 message dispatch audit",
+  "date": "2026-11-28",
+  "loop": {
+    "function": "mainMessageLoop",
+    "address": "0x41BDC0",
+    "mode": "dual: PeekMessageW while deferred task queue (0x466B70, item magic 0x568D9814) non-empty, else GetMessageW",
+    "translate_message": false,
+    "translate_message_evidence": "no TranslateMessage import; chars via ToUnicode in keyEventConvert",
+    "post_dispatch_switch": {
+      "encoding": "cumulative-subtract ladder on msg (verified disasm 0x41BE52-0x41BE7E)",
+      "cases": [
+        {"msg": "0x12", "name": "WM_ACTIVATE", "handler": "quitDecision (0x43BB10)", "note": "sets g_quitRequested; app quitCallback or quitSetFlag; loop exits when g_quitFlag != 0"},
+        {"msg": "0x312", "name": "custom: token callback", "handler": "tokenCallbackRun (0x40F7C0, wParam=token)", "note": "linked list 0x46661C; item {next,key,cb,ctx,data}; linear search; cb(ctx, item, data)"},
+        {"msg": "0x48F", "name": "custom: app focus edge (broadcast, posted with hwnd=NULL)", "handler": "edgeCallbackDeliver (0x40BC70)", "note": "posters: WndProc2 WM_KILLFOCUS/WM_ACTIVATE, trayToggle; byte 0x4662A6 vs last 0x4662A7; cb(ctx, state==0)"},
+        {"msg": "0x496", "name": "custom: drain + flush", "handler": "inline: PeekMessageW+DispatchMessageW one msg (inner cases 0x12/0x312/0x48F/0x4A0) then deferredEventFlush (0x41BA70)", "note": "flushes 0x4668D8 list; method(arg, item, 0x21) constant event code 0x21"},
+        {"msg": "0x4A0", "name": "custom: thread handoff", "handler": "threadBridgeDrain (0x44B460)", "note": "posted by threadBridgePost via PostThreadMessageW(g_threadBridgeTid, 0x4A0); runs queued 4-arg callbacks on main thread; bridge DORMANT in this build (no writers of 0x47A5C0/0x47A5C4)"}
+      ],
+      "correction_note": "an intermediate S3.0a misread of the ladder (independent compares yielding 0x18F/0x19/0x1C/0x23) was retracted on 2026-11-28; the S2 ledger values 0x12/0x312/0x48F/0x496/0x4A0 are CONFIRMED"
+    }
+  },
+  "wndprocs": [
+    {
+      "address": "0x40EB50",
+      "name": "WndProc2 (class 2 - all Haxial UI windows)",
+      "class_format": "%sstdwinclass%s",
+      "precheck": "windowFindByHwnd(hwnd); NULL -> DefWindowProc",
+      "handled": [
+        {"msg": "0x06", "name": "WM_SETFOCUS", "action": "PostMessageW(self, 0x48E); return 0"},
+        {"msg": "0x07", "name": "WM_KILLFOCUS", "action": "g_lastFocusLostRec=rec; post 0x48E; edge state 0x4662A6 gating (rec+0x64 & 0x200); broadcast 0x48F if callback"},
+        {"msg": "0x08", "name": "WM_ACTIVATE", "action": "post 0x48E; if GetFocus()==NULL set edge 0x4662A6=1; broadcast 0x48F"},
+        {"msg": "0x0F", "name": "WM_PAINT", "action": "winPrePaint -> BeginPaint -> dev histogram -> winChromePaint (dcBlitDib on paint HDC) -> EndPaint -> dirty-rect union (rec+0x88 flag, rec+0x78..84) -> rec+0x10 paint entry(rec+0x48 outer)"},
+        {"msg": "0x10", "name": "WM_ACTIVATE (window-level)", "action": "windowActivateUpdate(rec, 0x20B block)"},
+        {"msg": "0xA0", "name": "WM_SETTINGCHANGE", "action": "DefWindowProc first; then pointerEventConvert(0xA0) + winPointerPressRoute(0) press-state reset"},
+        {"msg": "0x100/0x104", "name": "WM_KEYDOWN/WM_SYSKEYDOWN", "action": "keyEventConvert; if wParam==0x90 drop; key-up class: code 0x3A(F1)/0x76(']') -> FUN_0044AD80; key-down: repeat class7 + code 0x11 + g_hotkeyCallback -> MessageBeep+cb; accel match FUN_00447010(event,0x77,0x28) -> FUN_0044AD80; gSkinInstalled && FUN_00446F60(event,0x4669DC,0x4669E0) -> appEventDispatch(0x30B block from g_win2EventCtx); else winKeyDispatch"},
+        {"msg": "0x101/0x105", "name": "WM_KEYUP/WM_SYSCHAR", "action": "keyEventConvert(msg, wParam, lParam & 0xFFFF0000); if wParam==0x90 drop; winKeyDispatch"},
+        {"msg": "0x200", "name": "WM_MOUSEMOVE", "action": "pointerEventConvert -> windowDragMove"},
+        {"msg": "0x201/0x204/0x207", "name": "WM_LBUTTONDOWN (+ extended)", "action": "if gCapturedWinRecord==NULL || ==rec: convert, SetCapture, winMouseDown; else swallow"},
+        {"msg": "0x202/0x205/0x208/0x209", "name": "WM_LBUTTONUP (+ extended)", "action": "convert, ReleaseCapture, winMouseUp"},
+        {"msg": "0x20A", "name": "WM_MOUSEWHEEL", "action": "convert; client coords (rect origin + frame L/T); winPointerEventDispatch"},
+        {"msg": "0x20B-0x20D", "name": "XBUTTON*/MOUSELEAVE", "action": "return 0 (swallowed)"},
+        {"msg": "0x48E", "name": "custom: focus changed repaint", "action": "winPrePaint(rec, 0)"}
+      ],
+      "default": "DefWindowProcW (incl. NCCALCSIZE/ERASEBKGND/TIMER/size/move - native frame, no erase, hbrBackground NULL)"
+    },
+    {
+      "address": "0x40B590",
+      "name": "WndProc1 (class 1 - hidden utility / system-message-bus window)",
+      "class_format": "%sstdwinskbclass%s",
+      "handled": [
+        {"msg": "<0x0D", "name": "low messages", "action": "return 0"},
+        {"msg": "0x0F", "name": "WM_PAINT", "action": "BeginPaint/EndPaint only"},
+        {"msg": "0x10", "name": "WM_ACTIVATE", "action": "quitDecision()"},
+        {"msg": "0x11", "name": "WM_CLOSE", "action": "quitDecision(); return g_quitFlag (quirk)"},
+        {"msg": "0x1C", "name": "WM_TIMER id 0", "action": "if g_menuObj: menuDestroy (context-menu auto-close)"},
+        {"msg": "0x84", "name": "WM_NCHITTEST", "action": "return HTCLIENT"},
+        {"msg": "0x100/0x104", "name": "WM_KEYDOWN/WM_SYSKEYDOWN", "action": "app-event fallback tail (below)"},
+        {"msg": "0x101/0x105", "name": "WM_KEYUP/WM_SYSCHAR", "action": "return 0"},
+        {"msg": "0x112", "name": "WM_SYSCOMMAND", "action": "SC_MINIMIZE/SC_MAXIMIZE swallow; SC_RESTORE -> PostMessageW(self, WM_ACTIVATE); SC_KEYMENU -> DefWindowProc + SetFocus(*(HWND*)(g_lastFocusLostRec+0xC)); else DefWindowProc"},
+        {"msg": "0x200-0x206/0x208-0x209", "name": "mouse range", "action": "return 0"},
+        {"msg": "0x207", "name": "custom: utility reposition", "action": "SetWindowPos(hwnd, 0, 10000, 10000, 0, 0, 0x15)"},
+        {"msg": "0x211", "name": "WM_ENTERMENULOOP", "action": "log 'WM_ENTERMENULOOP.  Please report this bug!'; return 0"},
+        {"msg": "0x313", "name": "custom: app context menu", "action": "menuDestroy(g_menuObj); menuObjectCtor; items (if g_newWindowToken: 0x69 'New Window' + sep; 100 'Minimize'; 0x65 'Minimize To Tray'; 0x67 'Show Program Folder'; sep; 0x68 'Exit'); popupMenuShow at (LOWORD(lParam)-32, HIWORD(lParam)); menu hwnd SetWindowPos(HWND_TOPMOST, flags 3)"},
+        {"msg": "0x48C", "name": "custom: tray hide", "action": "lParam 0x201/0x204/0x207 -> trayToggle(0); else 0"},
+        {"msg": "0x48D", "name": "custom: tray show", "action": "trayToggle(1)"}
+      ],
+      "app_event_fallback_tail": "keyEventConvert; if wParam==0x90 return 0; if gSkinInstalled && FUN_00446F60(event, 0x4669DC, 0x4669E0): build 0x30B block from g_utilEventCtx (0x46657C-0x4665A4) -> appEventDispatch(block)",
+      "default": "DefWindowProcW"
+    }
+  ],
+  "custom_messages": [
+    {"value": "0x312", "scope": "loop", "name": "token callback"},
+    {"value": "0x48F", "scope": "loop (broadcast)", "name": "app focus edge"},
+    {"value": "0x496", "scope": "loop", "name": "drain + deferred flush"},
+    {"value": "0x4A0", "scope": "loop", "name": "thread handoff"},
+    {"value": "0x48C", "scope": "WndProc1", "name": "tray hide"},
+    {"value": "0x48D", "scope": "WndProc1", "name": "tray show"},
+    {"value": "0x48E", "scope": "WndProc2", "name": "focus changed repaint"},
+    {"value": "0x313", "scope": "WndProc1", "name": "app context menu"},
+    {"value": "0x207", "scope": "WndProc1", "name": "utility reposition"},
+    {"value": "0x203-0x209", "scope": "WndProc2", "name": "extended button press/release (framework-synthesized; posters pending)"}
+  ]
+}
