@@ -4,8 +4,10 @@ Status: planning record created in **S3.0** (2026-11-28, documentation-only
 architecture reconciliation). Updated in **S3.0a.1** (2026-11-28):
 S3.0a/S3.0a.1 checkpoint sections added; S3.1 font-format and built-in-
 appearance feasibility wording corrected; S3.2 pointer to doc 28 /
-`data/win32/` added. S3 implementation is **not authorized** until
-the owner approves. Companion documents: `rust-workspace.md` (decisions),
+`data/win32/` added. S3 implementation authorization is per-milestone:
+**S3.1 authorized by the owner and implemented 2026-11-29** (see
+`s3-1-foundation-status.md`); S3.2+ require separate authorization.
+Companion documents: `rust-workspace.md` (decisions),
 `s3-handoff.md` (implementation handoff).
 
 Authoritative evidence for everything below is the S2 research record
@@ -66,6 +68,12 @@ corrections (read-back verified; project saved). The SLDR discrepancy
 remains PRESERVED OPEN (owner directive).
 
 ### S3.1 — Foundation and resource compatibility
+
+*Status 2026-11-29: implemented and verified; owner decisions recorded
+(font-definition deferral until consumer exists; MSRV 1.88 accepted as
+declared API floor). See
+`docs/architecture/s3-1-foundation-status.md` (criterion → verification →
+evidence).*
 
 **Initial crates:** `haxial-core`, `haxial-compat`, `haxial-font`.
 

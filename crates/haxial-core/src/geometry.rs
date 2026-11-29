@@ -1,0 +1,479 @@
+//! Geometry primitives shared by every painting path.
+//!
+//! Four coordinate spaces exist in the legacy renderer (see
+//! `research/appearance-edit/19-s2-widget-geometry.md`):
+//!
+//! 1. **Serialized**: u16x4 per widget record (sign-extended into raw space).
+//! 2. **Widget raw**: i32 unscaled coordinates as stored in widget records.
+//! 3. **Widget scaled**: raw coordinates transformed by `scaleQuad`
+//!    (numerator/denominator, truncating).
+//! 4. **Screen/client**: widget-scaled coordinates plus a parent offset.
+//!
+//! All painting and clipping happens in *scaled* space; raw values are only
+//! an intermediate. These types keep the spaces expressible without implicit
+//! conversions: `Quad` (window/client outer), `Rect` (clipped region),
+//! `Insets` (border/9-slice insets), `ClipStack` (nesting).
+
+/// Rectangle in inclusive-left / exclusive-right convention:
+/// `width = right - left`. Painting a rect with `width <= 0` or
+/// `height <= 0` draws nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Rect {
+    pub const fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
+        Self {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    pub const fn from_ltwh(left: i32, top: i32, width: i32, height: i32) -> Self {
+        Self {
+            left,
+            top,
+            right: left.wrapping_add(width),
+            bottom: top.wrapping_add(height),
+        }
+    }
+
+    /// The empty rect; drawing or clipping against it is a no-op.
+    pub const EMPTY: Rect = Rect::new(0, 0, 0, 0);
+
+    #[inline]
+    pub fn width(self) -> i32 {
+        self.right.wrapping_sub(self.left)
+    }
+
+    #[inline]
+    pub fn height(self) -> i32 {
+        self.bottom.wrapping_sub(self.top)
+    }
+
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.width() <= 0 || self.height() <= 0
+    }
+
+    /// Sort coordinates so `left <= right`, `top <= bottom`. Mirrors the
+    /// legacy `sort4` used when u16x4 records have bits 15 set (negative
+    /// widths/heights in serialized space).
+    pub fn normalized(self) -> Rect {
+        Rect::new(
+            self.left.min(self.right),
+            self.top.min(self.bottom),
+            self.left.max(self.right),
+            self.top.max(self.bottom),
+        )
+    }
+
+    #[inline]
+    pub fn translate(self, dx: i32, dy: i32) -> Rect {
+        Rect::new(
+            self.left.saturating_add(dx),
+            self.top.saturating_add(dy),
+            self.right.saturating_add(dx),
+            self.bottom.saturating_add(dy),
+        )
+    }
+
+    /// Grow outward by `n` on every side (negative `n` shrinks).
+    #[inline]
+    pub fn inflate(self, n: i32) -> Rect {
+        Rect::new(
+            self.left.saturating_sub(n),
+            self.top.saturating_sub(n),
+            self.right.saturating_add(n),
+            self.bottom.saturating_add(n),
+        )
+    }
+
+    #[inline]
+    pub fn deflate(self, n: i32) -> Rect {
+        self.inflate(-n)
+    }
+
+    /// Intersection; `None` when the intersection is empty (skip-draw case).
+    /// Order-independent (symmetric).
+    pub fn intersection(self, other: Rect) -> Option<Rect> {
+        let r = Rect::new(
+            self.left.max(other.left),
+            self.top.max(other.top),
+            self.right.min(other.right),
+            self.bottom.min(other.bottom),
+        );
+        if r.is_empty() {
+            None
+        } else {
+            Some(r)
+        }
+    }
+
+    /// Half-open containment (`left <= x < right`, `top <= y < bottom`).
+    #[inline]
+    pub fn contains(self, x: i32, y: i32) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+}
+
+/// Unsigned size as used by bitmap/size records; empty when either part is
+/// zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Size {
+    pub const fn new(width: u32, height: u32) -> Self {
+        Self { width, height }
+    }
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+}
+
+/// Window/client outer quad (x, y, w, h), the form `scaleQuad` operates on
+/// for window frames and VWIN client quads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Quad {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl Quad {
+    pub const fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    pub fn to_rect(self) -> Rect {
+        Rect::from_ltwh(self.x, self.y, self.width, self.height)
+    }
+
+    pub fn from_rect(r: Rect) -> Quad {
+        Quad::new(r.left, r.top, r.width(), r.height())
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.width <= 0 || self.height <= 0
+    }
+}
+
+/// Per-side border/inset quadruple (9-slice margins and content insets use
+/// this shape on disk as four packed bytes or one packed BE u32).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Insets {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Insets {
+    pub const fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
+        Self {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    /// From the on-disk packed order used by C-blob margins (`{L,T,R,B}`).
+    pub const fn from_ltrb_quad(q: [u8; 4]) -> Self {
+        Self::new(q[0] as i32, q[1] as i32, q[2] as i32, q[3] as i32)
+    }
+
+    /// Scale each side by `num/den`, truncating toward zero. `den == 0`
+    /// is treated as identity (defensive; the engine never emits it).
+    pub fn scale(self, num: i32, den: i32) -> Insets {
+        Insets::new(
+            scale_i32(self.left, num, den),
+            scale_i32(self.top, num, den),
+            scale_i32(self.right, num, den),
+            scale_i32(self.bottom, num, den),
+        )
+    }
+}
+
+/// Integer scaling with truncation toward zero, computed in i64 and
+/// saturated back to i32.
+///
+/// `scale_i32(v, num, den) = trunc(v * num / den)`.
+///
+/// Note: this matches the plain `dst = src * num / den` reading of
+/// `scaleQuad` (0x429C70). Whether the legacy routine adds a rounding term
+/// before dividing is **unconfirmed** (research open item); exactness against
+/// disassembly is an S3.3 widget-verification task. Truncation toward zero on
+/// negatives is tested here so any later change is a visible decision.
+pub fn scale_i32(v: i32, num: i32, den: i32) -> i32 {
+    if den == 0 || num == den {
+        return v;
+    }
+    let prod = (v as i64) * (num as i64);
+    // Truncating division toward zero, like C.
+    let q = prod / (den as i64);
+    q.clamp(i32::MIN as i64, i32::MAX as i64) as i32
+}
+
+/// Nesting clip region stack. `current()` is `None` only when the stack is
+/// **empty** (no clip at all); a fully-clipped stack returns
+/// `Some(Rect::EMPTY)`. Renderers must skip draws on `Some(EMPTY)` and
+/// draw unclipped on `None` — conflating them would either blank normal
+/// windows or paint outside clipped regions.
+#[derive(Debug, Clone, Default)]
+pub struct ClipStack {
+    stack: Vec<Rect>,
+}
+
+impl ClipStack {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The effective clip rect: `None` = empty stack (clips nothing);
+    /// `Some(EMPTY)` = fully clipped (draws must skip).
+    pub fn current(&self) -> Option<Rect> {
+        self.stack.last().copied()
+    }
+
+    /// Push a new clip = intersection with the current clip. A rect that
+    /// fails to intersect marks the stack fully-clipped (draws skip) while
+    /// keeping the push/pop depth balanced.
+    pub fn push(&mut self, clip: Rect) {
+        let effective = match self.current() {
+            None => clip,
+            Some(cur) => cur.intersection(clip).unwrap_or(Rect::EMPTY),
+        };
+        // Invariant: EMPTY is the internal "fully clipped" marker.
+        self.stack.push(effective);
+    }
+
+    pub fn pop(&mut self) {
+        self.stack.pop();
+    }
+
+    pub fn depth(&self) -> usize {
+        self.stack.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn intersection_is_symmetric() {
+        let cases = [
+            (Rect::new(0, 0, 10, 10), Rect::new(5, 5, 15, 15)),
+            (Rect::new(-20, -30, -5, -10), Rect::new(-12, -40, 3, -25)),
+            (Rect::new(0, 0, 4, 4), Rect::new(4, 0, 8, 4)), // edge-touch: empty
+            (Rect::new(-5, -5, 5, 5), Rect::new(1, 1, 2, 2)),
+            (Rect::EMPTY, Rect::new(-1, -1, 1, 1)),
+        ];
+        for (a, b) in cases {
+            assert_eq!(a.intersection(b), b.intersection(a), "{a:?} vs {b:?}");
+            if a.is_empty() || b.is_empty() {
+                assert!(a.intersection(b).is_none());
+            }
+        }
+        assert_eq!(
+            Rect::new(0, 0, 10, 10).intersection(Rect::new(5, 5, 15, 15)),
+            Some(Rect::new(5, 5, 10, 10))
+        );
+    }
+
+    #[test]
+    fn clip_and_translate_commute() {
+        // clip-then-translate == translate-then-clip-with-shifted-clip
+        let t = (-37, 91);
+        for rect in [
+            Rect::new(0, 0, 100, 40),
+            Rect::new(-60, -60, -20, -8),
+            Rect::new(10, 10, 20, 30),
+        ] {
+            for clip in [Rect::new(-50, 0, 50, 25), Rect::new(12, 12, 13, 13)] {
+                let left = rect.intersection(clip).map(|r| r.translate(t.0, t.1));
+                let right = rect
+                    .translate(t.0, t.1)
+                    .intersection(clip.translate(t.0, t.1));
+                assert_eq!(left, right);
+            }
+        }
+    }
+
+    #[test]
+    fn inflate_deflate_are_inverse() {
+        for rect in [
+            Rect::new(0, 0, 10, 10),
+            Rect::new(-100, 40, -3, 77),
+            Rect::new(i32::MIN / 2, 0, i32::MAX / 2, 5),
+        ] {
+            for n in [1i32, 7, 200, 65535] {
+                assert_eq!(
+                    rect.inflate(n).deflate(n),
+                    rect,
+                    "inverse failed for {rect:?} n={n}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn negative_coordinate_clipping() {
+        // Painting in negative coordinates must clip correctly, not wrap.
+        let clip = Rect::new(-10, -10, 0, 0);
+        assert_eq!(
+            clip.intersection(Rect::new(-5, -5, 5, 5)),
+            Some(Rect::new(-5, -5, 0, 0))
+        );
+        assert_eq!(clip.intersection(Rect::new(1, 1, 4, 4)), None);
+        assert!(Rect::from_ltwh(-4, -4, 8, 8).contains(-1, -1));
+        assert!(!Rect::from_ltwh(-4, -4, 8, 8).contains(4, 4)); // half-open
+    }
+
+    #[test]
+    fn clip_stack_nesting_and_fully_clipped() {
+        let mut s = ClipStack::new();
+        assert_eq!(s.current(), None); // empty stack clips nothing
+        s.push(Rect::new(0, 0, 100, 100));
+        s.push(Rect::new(10, 10, 50, 50));
+        assert_eq!(s.current(), Some(Rect::new(10, 10, 50, 50)));
+        s.push(Rect::new(60, 60, 70, 70)); // disjoint -> fully clipped
+                                           // Some(EMPTY) = "clip to nothing", distinct from None = "no clip".
+        assert_eq!(s.current(), Some(Rect::EMPTY));
+        s.pop();
+        assert_eq!(s.current(), Some(Rect::new(10, 10, 50, 50)));
+        s.pop();
+        s.pop();
+        assert_eq!(s.current(), None);
+        assert_eq!(s.depth(), 0);
+    }
+
+    #[test]
+    fn scaling_truncates_toward_zero_in_both_signs() {
+        assert_eq!(scale_i32(10, 3, 2), 15);
+        assert_eq!(scale_i32(11, 3, 2), 16); // 16.5 -> 16
+        assert_eq!(scale_i32(-11, 3, 2), -16); // trunc, not floor
+        assert_eq!(scale_i32(-10, 3, 2), -15);
+        assert_eq!(scale_i32(i32::MAX, 2, 1), i32::MAX); // saturating
+        assert_eq!(scale_i32(7, 1, 0), 7); // degenerate den -> identity
+        assert_eq!(scale_i32(7, 3, 3), 7);
+        // Determinism across the whole coordinate range is exercised by
+        // property-style sweep below.
+        for v in [-200000i32, -3, -2, -1, 0, 1, 2, 3, 199999] {
+            for (n, d) in [(3, 2), (2, 3), (4, 3), (32767, 16384)] {
+                let a = scale_i32(v, n, d);
+                let b = scale_i32(v, n, d);
+                assert_eq!(a, b);
+                // Truncation property: matches i64 truncating division.
+                let prod = (v as i64) * (n as i64);
+                let expect = (prod / (d as i64)).clamp(i32::MIN as i64, i32::MAX as i64) as i32;
+                assert_eq!(a, expect);
+                assert!(a.signum() == 0 || a.signum() == v.signum());
+            }
+        }
+    }
+
+    #[test]
+    fn quad_rect_conversions_roundtrip() {
+        let q = Quad::new(-8, 3, 64, 40);
+        assert!(!q.to_rect().is_empty());
+        assert_eq!(Quad::from_rect(q.to_rect()), q);
+        assert!(Quad::new(0, 0, 0, 5).is_empty());
+        // Negative serialized widths normalize instead of wrapping (sort4).
+        let r = Rect::new(10, 10, 6, 2).normalized();
+        assert_eq!(r, Rect::new(6, 2, 10, 10));
+    }
+
+    #[test]
+    fn insets_scale_truncates() {
+        let i = Insets::from_ltrb_quad([3, 5, 7, 11]);
+        assert_eq!(i.scale(1, 2), Insets::new(1, 2, 3, 5));
+        assert_eq!(i.scale(2, 1), Insets::new(6, 10, 14, 22));
+    }
+
+    /// Deterministic PRNG (xorshift64*) — no external property-test dep.
+    fn next_u64(s: &mut u64) -> u64 {
+        *s ^= *s >> 12;
+        *s ^= *s << 25;
+        *s ^= *s >> 27;
+        s.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    /// Differential property test: `Rect::intersection` must equal the
+    /// pointwise intersection of half-open point sets, for random operand
+    /// pairs including inverted and degenerate rects. The oracle collects
+    /// the actual common points by scanning the operand bounding box —
+    /// independent of the min/max implementation under test — and checks
+    /// that the returned rect's point set is exactly that set.
+    #[test]
+    fn intersection_matches_pointwise_oracle() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        for _ in 0..500 {
+            let mk = |s: &mut u64| {
+                let l = (next_u64(s) % 81) as i32 - 40;
+                let t = (next_u64(s) % 81) as i32 - 40;
+                let w = (next_u64(s) % 41) as i32 - 10;
+                let h = (next_u64(s) % 41) as i32 - 10;
+                Rect::from_ltwh(l, t, w, h)
+            };
+            let a = mk(&mut seed);
+            let b = mk(&mut seed);
+            seed = seed.wrapping_add(1);
+            let got = a.intersection(b);
+            let (minx, maxx) = (
+                a.left.min(b.left).min(a.right).min(b.right),
+                a.left.max(b.left).max(a.right).max(b.right),
+            );
+            let (miny, maxy) = (
+                a.top.min(b.top).min(a.bottom).min(b.bottom),
+                a.top.max(b.top).max(a.bottom).max(b.bottom),
+            );
+            let common: std::collections::HashSet<(i32, i32)> = (miny..maxy)
+                .flat_map(|y| (minx..maxx).map(move |x| (x, y)))
+                .filter(|(x, y)| a.contains(*x, *y) && b.contains(*x, *y))
+                .collect();
+            match got {
+                None => assert!(
+                    common.is_empty(),
+                    "None but {0} common point(s): a={a:?} b={b:?}",
+                    common.len()
+                ),
+                Some(g) => {
+                    assert!(!common.is_empty(), "Some({g:?}) but no common point");
+                    // Point sets must agree exactly — over the whole bbox,
+                    // so overspill *and* undershoot are both caught.
+                    for y in miny..maxy {
+                        for x in minx..maxx {
+                            let want = common.contains(&(x, y));
+                            assert_eq!(
+                                g.contains(x, y),
+                                want,
+                                "point ({x},{y}): a={a:?} b={b:?} g={g:?}"
+                            );
+                        }
+                    }
+                    // Commutativity and idempotence.
+                    assert_eq!(got, b.intersection(a), "asymmetry a={a:?} b={b:?}");
+                    assert_eq!(a.intersection(a), if a.is_empty() { None } else { Some(a) });
+                }
+            }
+        }
+    }
+}
