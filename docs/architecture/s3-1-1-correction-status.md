@@ -1,10 +1,11 @@
 # S3.1.1 — Correction milestone: status and evidence
 
-Status: **implemented and verified locally on 2026-11-29; NOT committed —
-awaiting owner review** (owner directive: review before commit). Supersedes
-portions of `s3-1-foundation-status.md` (that file keeps S3.1 history; this
-file records what changed and why). Companion: `rust-workspace.md` (crate
-map updated in the same pass).
+Status: **S3.1.1 committed as `54e7c2c` (owner, 2026-11-29); S3.1.2
+cleanup pass appended 2026-11-29** (§6/§7 — code changes after that
+commit; see §7 for current verification). Supersedes
+portions of `s3-1-foundation-status.md` (that file keeps S3.1 history;
+this file records what changed and why). Companion: `rust-workspace.md`
+(crate map updated in the same pass).
 
 ## 1. Why this milestone exists
 
@@ -20,7 +21,7 @@ crate scaffolding.
 |---|---|---|
 | Crates | `haxial-core`, `haxial-compat`, `haxial-font` | `haxial-core`, `haxial-compat` only. Legacy `.fnt` decoding lives in `haxial-compat::fnt` (D4 scope: `.fnt` is a *legacy format*). `haxial-font` remains reserved for the modern font model (D11) and is **not scaffolded**. |
 | Toolchain | edition 2021, `rust-version = "1.88"` | **edition 2024, resolver 3, `rust-version = "1.100"`** (owner requirement 2026-11-29), verified on installed toolchain cargo/rustc **1.100.0** (aarch64-apple-darwin). The 1.88 "API floor" was itself an invented constraint; removed. |
-| Dependencies | (none external originally, then per-crate) | Single external direct dependency: `thiserror = "2"` (workspace dep; auto-approved class per role spec). `bitflags` deliberately **not** added — no verified independent bit-flag set exists (the encoded secondary-plane/mode fields are mutually-exclusive encodings → enums). |
+| Dependencies | (none external originally, then per-crate) | Single external direct dependency: `thiserror = "2"` (workspace dep; auto-approved class per role spec). `bitflags` deliberately **not** added. Basis: an **implementation decision from encoded-field semantics** — the flag *bytes* mix an encoded secondary-plane mode field (mutually-exclusive encodings → enums) with context-dependent single bits, and no verified independent bit-flag set exists in any format; a flag-set type would model unions the format rejects. Reviewed in S3.1.2: the owner approves the omission **for the current representations**. (The earlier wording here could be misread as attributing the choice to a pre-existing owner instruction; it was not one.) |
 | Lints | per-crate | Workspace `[workspace.lints]`: `unsafe_code = "forbid"`, `clippy::all = warn`, applied by both members. Zero unsafe, zero clippy warnings. |
 | `ByteReader` | `haxial-core::bytes` (zero consumers) | **Deleted**, not moved (decision D-a). |
 | Pixel model | core `BitmapImage` + engine-level `Pixel` enum idea | `BitmapData` in `haxial-compat::bitmap` (format decoders live with the format). No engine `Pixel` enum (D-b). |
@@ -98,7 +99,102 @@ crate scaffolding.
   but unpopulated indices (S3.2/S3.3 territory).
 - Modern font model + built-in fonts placement → `haxial-font` when it
   is actually created (D11); S3.1.1 scaffolds nothing speculative.
+  (S3.1.2 restored the *probe* for the embedded fonts —
+  `crates/haxial-compat/tests/builtin_fonts.rs`; the placement question
+  for compiled-in font *data* remains open.)
 - Baked-in CI path for the built-in-blob probe (needs a
   redistribution-authorized asset path or a checked-in synthetic fixture
-  builder decision).
+  builder decision). Same for the four `.fnt` extracts: the probe is
+  reproducible via `HAXIAL_BUILTIN_FONTS`, the assets stay local.
 - S3.2 (Win32 rendering) remains blocked on the Windows-runtime decision.
+
+## 6. S3.1.2 — final compatibility-foundation cleanup (2026-11-29)
+
+Owner review of the S3.1.1 result authorized a bounded cleanup (no
+S3.2/modern-format/widget work, no new dependencies, no new format
+versions). Changes, with the reason each was needed:
+
+1. **`BitmapFormat` discriminants pinned.** `#[repr(u8)]` now assigns
+   explicit discriminants `1/2/4/8` — the on-disk `bpl`/`bpp` byte
+   values are the serialization contract, no longer an accident of
+   declaration order. `From<BitmapFormat> for u8` simplified to the
+   (now explicit) discriminant. New test
+   `discriminants_are_the_on_disk_bytes` pins every discriminant and
+   both conversion directions for all four formats, plus
+   `bits_per_pixel`.
+2. **Contradictory docs corrected.** The enum docs previously asserted
+   other format bytes "do not occur in any verified record" — the
+   verified claim is narrower: no byte outside `{1,2,4,8}` has a
+   *verified indexed meaning* (opaque raw-blit surfaces carry other
+   bytes; 24-bit BGR blit surfaces exist in the runtime
+   `default9slices` data but are not records and are not guessed into a
+   format). The `BitmapHeader::flags` docs previously said bits 5/6/7
+   "carry independent meanings" — they do **not**: their meanings are
+   unidentified and the bits are kept raw, uninterpreted. Both now say
+   exactly that. The `%IKN` module docs' "zero 24bpp records" line was
+   aligned with the same distinction.
+3. **`bitflags` omission re-attributed.** Recorded as an implementation
+   decision derived from encoded-field semantics (see §2 table); the
+   owner approves the omission for the current representations. If a
+   future format study finds a genuinely independent bit field, that is
+   a new decision requiring re-evaluation, not a silent change.
+4. **`IconImage` invariants encapsulated.** Its raw fields were public
+   while `bitmap_data()` assembled the plane from cross-field
+   assumptions behind an `expect` — caller mutation could drive a
+   public API to panic. Fields are now private (read-only accessors:
+   `width/height/flags/format/palette/pixels/secondary/payload_at`),
+   and `bitmap_data()` returns `Option` via `.ok()` — the invariant is
+   unbreakable from outside *and* the accessor cannot panic even if a
+   future refactor produced an inconsistent value (unit-tested
+   directly). `SystemIcon` and the other views were audited for the
+   same pattern: `SystemIcon::bitmap_data` already degrades to `None`
+   (kept public-transparent fields by design; docs now state the
+   mutation contract honestly), and `WidgetImage`/`AppearancePart`/the
+   `.fnt` views have no accessor that reads cross-field state — no
+   caller-reachable panic surface remains in either crate (remaining
+   `unwrap`s are fixed-size slice conversions guarded by prior bounds
+   checks).
+5. **Embedded-font verification restored.**
+   `crates/haxial-compat/tests/builtin_fonts.rs`, gated on
+   `HAXIAL_BUILTIN_FONTS=/dir` (unset ⇒ stated vacuous pass; nothing
+   committed). Covers all four extracts: full parse, row-table
+   totality, full-table *and* selection pixel-extent sweeps, and a
+   `text_width` ↔ manual advance-sum parity check per face. Pinned to
+   the measured extract shape (5 faces / 2236 rows / 0 undecoded),
+   verified against the local extracts in debug and release.
+6. **Documentation coverage enforced.** `[workspace.lints.rust]` now
+   carries `missing_docs = "warn"` (mechanical enforcement of the
+   mandatory policy for public items). The first enforcement run
+   reported **103 undocumented public-item sites** across the two
+   crate lib builds; all are now resolved — partly by documentation,
+   partly by the `IconImage` privatization above (fields that should
+   never have been public stopped needing public docs). One stale
+   intra-doc link (`Self::normalize` → `normalized`) was fixed.
+   `cargo check --workspace --all-targets` and
+   `cargo doc --workspace --no-deps` are warning-free from a clean
+   build.
+
+## 7. Reproducing verification (S3.1.2, current)
+
+```sh
+cargo fmt --all -- --check
+cargo check --workspace --all-targets      # missing_docs enforced
+cargo test --workspace                     # debug (includes doctests)
+cargo test --workspace --release
+cargo clippy --workspace --all-targets -- -D warnings   # 0 warnings
+cargo doc --workspace --no-deps                         # 0 warnings
+cargo run -p haxial-compat --example corpus_stats       # vs hap_inspect.py
+# built-in probes (local extracts only; never committed):
+HAXIAL_BUILTIN_V2=/tmp/haxial-s311/builtin_v2.bin \
+  cargo test -p haxial-compat --test builtin_v2
+HAXIAL_BUILTIN_FONTS=/tmp/haxial_builtin/fonts \
+  cargo test -p haxial-compat --test builtin_fonts
+```
+
+All commands were run 2026-11-29 after the cleanup with the local
+extracts present: fmt clean; 0 clippy warnings under `-D warnings`;
+0 doc warnings; debug and release suites green (42 compat lib tests —
+the 40 of §4 plus the two new pinning tests, 3 corpus, 2 fnt_corpus,
+2 built-in probes, 23 core lib + 4 doctests); corpus parity unchanged
+(111/111 parse, 38 files / 4101 parts / 0 pool gaps); both built-in
+probes pass against the real extracts.

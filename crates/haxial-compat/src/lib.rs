@@ -67,7 +67,12 @@ pub enum Error {
 
     /// Magic bytes did not match the expected tag.
     #[error("bad magic in {field}: {found:02x?}")]
-    BadMagic { field: &'static str, found: [u8; 4] },
+    BadMagic {
+        /// Which tag was expected at this position.
+        field: &'static str,
+        /// The 4 bytes actually found there.
+        found: [u8; 4],
+    },
     /// Container version not in `{1, 2}`.
     #[error("unsupported container version {0}")]
     UnsupportedVersion(u16),
@@ -78,15 +83,21 @@ pub enum Error {
     /// (violates the contiguous-layout invariant).
     #[error("{region} starts at {found:#x}, expected {expected:#x}")]
     RegionGap {
+        /// Region whose start was checked.
         region: &'static str,
+        /// End of the previous region (where this one must start).
         expected: usize,
+        /// Offset the header table declares.
         found: usize,
     },
     /// A declared region extended past end-of-file.
     #[error("{region} at {offset:#x} + {size:#x} passes end of file")]
     RegionPastEof {
+        /// Region whose declared extent overflowed the file.
         region: &'static str,
+        /// Declared region start (file-relative).
         offset: usize,
+        /// Declared region size.
         size: usize,
     },
     /// Bytes left over after the last declared region.
@@ -98,8 +109,11 @@ pub enum Error {
     /// A section was present but shorter than its mandatory table.
     #[error("{section} section too small: {len:#x} < {min:#x}")]
     SectionTooSmall {
+        /// Section name for diagnostics.
         section: &'static str,
+        /// Bytes actually available.
         len: usize,
+        /// Mandatory table length for this section kind.
         min: usize,
     },
 
@@ -110,17 +124,32 @@ pub enum Error {
     InvalidUtf8(usize),
     /// Sum of glyph advances exceeded `u32::MAX` at byte `at`.
     #[error("text width overflow at byte {at:#x} (pen {width})")]
-    MeasureOverflow { at: usize, width: i64 },
+    MeasureOverflow {
+        /// Byte offset where the overflow was detected.
+        at: usize,
+        /// Running pen width (widened) at that point.
+        width: i64,
+    },
     /// A directory/table offset pointed at an invalid region: below the
     /// pool (or table) start, or — in the E/F/G tables — at content that
     /// must resolve but fails to decode. Stale out-of-range offsets are
     /// *skipped*, not errors (legacy walker parity). `entry` is the
     /// directory index, `offset` the stored value.
     #[error("entry {entry} offset {offset:#x} invalid")]
-    BlobOffsetInvalid { entry: usize, offset: usize },
+    BlobOffsetInvalid {
+        /// Directory/table index holding the bad entry.
+        entry: usize,
+        /// The stored offset value.
+        offset: usize,
+    },
     /// E/F/G encoding flag byte not in `{1, 2}` for a present section.
     #[error("{section} encoding flag {flag:#x} unknown")]
-    BadEncodingFlag { section: &'static str, flag: u8 },
+    BadEncodingFlag {
+        /// Section with the unknown flag.
+        section: &'static str,
+        /// Raw flag byte (valid: 1 or 2).
+        flag: u8,
+    },
 
     /// A bitmap record's shape was invalid: zero dimensions, a pixel plane
     /// that does not exactly fill `stride × height`, or a malformed
@@ -138,7 +167,10 @@ pub enum Error {
     IconVersion(u16),
     /// `%IKN` sub-record references data past the record end.
     #[error("%IKN sub {sub} payload past record")]
-    IconPayloadPastRecord { sub: usize },
+    IconPayloadPastRecord {
+        /// Sub-table index whose payload reference left the window.
+        sub: usize,
+    },
 
     // ---- %MSI system-icon records ----
     /// `%MSI` shorter than 16 bytes or dimensions/format invalid.
@@ -148,7 +180,14 @@ pub enum Error {
     // ---- .fnt v2 font blobs ----
     /// Font blob shorter than the mandatory structure at `at`.
     #[error("font truncated at {at:#x}: need {need}, have {have}")]
-    FontTruncated { at: usize, need: usize, have: usize },
+    FontTruncated {
+        /// Byte offset where the mandatory structure starts.
+        at: usize,
+        /// Bytes required.
+        need: usize,
+        /// Bytes available.
+        have: usize,
+    },
     /// Font header version field is not 2.
     #[error("font version {0} != 2")]
     FontVersion(u16),
@@ -158,7 +197,12 @@ pub enum Error {
     UnsupportedFaceCount(u8),
     /// Declared blob size (u32BE @+0x08) disagrees with the input length.
     #[error("font declared size {declared:#x} != actual {actual:#x}")]
-    FontSizeMismatch { declared: usize, actual: usize },
+    FontSizeMismatch {
+        /// Size declared in the header (+0x08, BE u32).
+        declared: usize,
+        /// Actual input length.
+        actual: usize,
+    },
     /// A face slot / face block / row table / pixel pool block is
     /// truncated or otherwise inconsistent.
     #[error("font shape: {0}")]

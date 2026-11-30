@@ -11,12 +11,16 @@
 /// Opaque 8-bit RGB color (no alpha channel; see module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub struct Rgb8 {
+    /// Red channel (0x00 = none … 0xFF = full).
     pub r: u8,
+    /// Green channel.
     pub g: u8,
+    /// Blue channel.
     pub b: u8,
 }
 
 impl Rgb8 {
+    /// Construct from raw channel bytes (no color-space conversion).
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b }
     }

@@ -35,7 +35,11 @@ use crate::bitmap::{BitmapData, BitmapFormat, StrideRule};
 /// Header length (also the face-slot offset — the slot begins right
 /// after the fixed header).
 pub const HEADER_LEN: usize = 0xB8;
+/// Blob-relative start of the (single) face slot; equal to
+/// [`HEADER_LEN`] by layout.
 pub const FACE_SLOT_OFFSET: usize = 0xB8;
+/// Face slot length (0xB8..0x10C): count byte at slot+0x0B, block-table
+/// offset at slot+0x0C, face-name pstr at slot+0x14.
 pub const FACE_SLOT_LEN: usize = 84;
 /// The dedicated missing-glyph row index (blob docs: "row 26").
 pub const DEFAULT_ROW: usize = 26;
@@ -50,7 +54,9 @@ pub struct FontFile<'a> {
 /// One 24-byte face block = one size variant.
 #[derive(Debug, Clone, Copy)]
 pub struct Face<'a> {
+    /// Face block +0x00: ascent above the baseline.
     pub ascent: u8,
+    /// Face block +0x01: descent below the baseline.
     pub descent: u8,
     /// Row count `D`.
     pub rows: usize,
@@ -62,14 +68,22 @@ pub struct Face<'a> {
 /// A decoded 16-byte glyph row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GlyphRow {
+    /// Character key (BE u32). Below 0x100 it equals the row index; at
+    /// 0x100+ it is the codepoint found by key search.
     pub key: u32,
     /// Pixel-pool offset, **blob-absolute** (verified: `pixels = blob +
     /// pool_off`, not pool-relative).
     pub pool_off: u32,
+    /// Ink width in pixels (row +0x08); row stride is `(w+7)>>3`.
     pub width: u8,
+    /// Ink height in rows (row +0x09).
     pub height: u8,
+    /// Draw offset from the pen position (row +0x0A, signed).
     pub x_off: i8,
+    /// Draw offset from the baseline (row +0x0B, signed).
     pub y_off: i8,
+    /// Pen advance (row +0x0C). A zero-advance row triggers the row-26
+    /// fallback in rendering (cp 0x0A exempt).
     pub advance: u8,
 }
 
@@ -77,7 +91,10 @@ pub struct GlyphRow {
 /// *mask*, see [`BitmapData::mask_at`]).
 #[derive(Debug, Clone)]
 pub struct Glyph<'a> {
+    /// The selected row descriptor (selection rules: [`Face::row_for_render`]).
     pub row: GlyphRow,
+    /// The decoded pixel block, exact `rowBytes × height` extent. No
+    /// palette exists — this is a 1bpp ink mask, not indexed data.
     pub data: BitmapData<'a>,
 }
 
@@ -160,6 +177,9 @@ impl<'a> FontFile<'a> {
         Ok(Self { blob, faces })
     }
 
+    /// All decoded face blocks (one per size variant). A single face
+    /// *slot* may declare several blocks (Mjolnir has two size
+    /// variants), hence blocks ≠ slots here.
     pub fn faces(&self) -> &[Face<'a>] {
         &self.faces
     }

@@ -85,7 +85,11 @@ pub struct PartExt {
 /// plane, and the record length (for tiling checks).
 #[derive(Debug, Clone)]
 pub struct AppearancePart<'a> {
+    /// Decoded 20-byte base header (dimensions, raw flags byte,
+    /// format byte — see [`BitmapHeader`]).
     pub header: BitmapHeader,
+    /// The 12-byte ext block, present exactly when `flags & 0x10`
+    /// (gradients + insets; built-in blob only).
     pub ext: Option<PartExt>,
     /// Main pixel plane (palette + packed pixels); pixel semantics via
     /// [`BitmapData::unit_at`] / [`BitmapData::color_at`].

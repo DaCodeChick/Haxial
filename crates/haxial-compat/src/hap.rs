@@ -45,7 +45,9 @@ use crate::{Error, Result};
 /// Container version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HapVersion {
+    /// Version 1 — every external corpus file (111/111).
     V1,
+    /// Version 2 — observed only in the built-in EXE object so far.
     V2,
 }
 
@@ -63,6 +65,7 @@ pub enum ColorTableEncoding {
 /// Parsed D section (color word table).
 #[derive(Debug, Clone)]
 pub struct ColorTable<'a> {
+    /// Chosen by container version (v1 → `V1Table`, v2 → `V2Direct`).
     pub encoding: ColorTableEncoding,
     /// LE u32 words, decoded from the file's stored order. Values are raw
     /// `0x00BBGGRR` GDI color words; decode with
@@ -86,12 +89,15 @@ pub struct AppearanceMetadata<'a> {
 /// A fully parsed `.hap` file. All data is borrowed from the input.
 #[derive(Debug, Clone)]
 pub struct HapFile<'a> {
+    /// Container version (`1` for the corpus, `2` for the built-in
+    /// object).
     pub version: HapVersion,
     /// Editor option nibbles at +0x0C (low nibble = dark-mode flag in
     /// the tool's usage; stored raw).
     pub option_value: u8,
     /// Opaque u32 at +0x08 (kept verbatim; no verified semantics).
     pub field_08: u32,
+    /// The metadata block (legacy "Block A"), kept raw-by-region.
     pub metadata: AppearanceMetadata<'a>,
     /// C section: appearance part directory + blob pool.
     pub parts: Option<AppearanceParts<'a>>,

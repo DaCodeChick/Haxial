@@ -11,6 +11,8 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid" # no unsafe without documented justification (AGENTS policy)
+# Enforce the mandatory documentation policy for public items (S3.1.2).
+missing_docs = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 } # project standard: zero warnings

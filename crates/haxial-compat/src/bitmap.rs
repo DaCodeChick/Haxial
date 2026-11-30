@@ -33,22 +33,37 @@ use crate::color::{self, Rgb8};
 #[error("unsupported bitmap format byte {0:#04x}")]
 pub struct InvalidFormatByte(pub u8);
 
-/// Indexed bitmap pixel formats; discriminants are the on-disk `bpl`/`bpp`
-/// bytes. Other bytes (0, 3, 5..8, 0x18, ≥0x80) do not occur in any
-/// verified record. 24-bit BGR blit surfaces (observed only in the
-/// built-in `default9slices` blob, indices 3..18) are *not* part of this
-/// indexed family: they blit raw through `blitStretchDIB`, never through
-/// a palette decode, and convert to [`InvalidFormatByte`] here.
+/// Indexed bitmap pixel formats. The explicit discriminants **are** the
+/// on-disk `bpl`/`bpp` bytes (`1`, `2`, `4`, `8`); [`TryFrom<u8>`] and
+/// [`From<BitmapFormat> for u8`] are the decode/encode pair over that
+/// byte.
+///
+/// No byte outside `{1, 2, 4, 8}` has a *verified* palette-indexed
+/// meaning — that is the claim, not an assertion that other bytes never
+/// occur (opaque raw-blit surfaces carry other bytes; see the 24-bit
+/// case). In particular 24-bit BGR blit surfaces (observed in the
+/// built-in `default9slices` blob, indices 3..18) are *not* part of
+/// this indexed family: they blit raw through `blitStretchDIB`, never
+/// through a palette decode, and convert to [`InvalidFormatByte`] here
+/// — no fake 24bpp variant is invented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum BitmapFormat {
-    Bpp1,
-    Bpp2,
-    Bpp4,
-    Bpp8,
+    /// 1 bpp: one pixel per bit, MSB first. Doubles as the glyph/mask
+    /// ink-bit layout (palette-less; see [`BitmapData::mask_at`]).
+    Bpp1 = 1,
+    /// 2 bpp: four pixels per byte, MSB first.
+    Bpp2 = 2,
+    /// 4 bpp: two pixels per byte, high nibble first.
+    Bpp4 = 4,
+    /// 8 bpp: one palette index per byte.
+    Bpp8 = 8,
 }
 
 impl BitmapFormat {
+    /// Bits per pixel. Kept as an explicit match on the *semantics*
+    /// (the values coincide with the discriminants; the round-trip test
+    /// pins that).
     #[inline]
     pub const fn bits_per_pixel(self) -> usize {
         match self {
@@ -84,15 +99,13 @@ impl TryFrom<u8> for BitmapFormat {
     }
 }
 
+/// Re-encode to the on-disk byte. With the explicit `#[repr(u8)]`
+/// discriminants this is just the discriminant; the round-trip test
+/// pins `try_from(u8::from(f)) == Ok(f)` for all four formats.
 impl From<BitmapFormat> for u8 {
     #[inline]
     fn from(f: BitmapFormat) -> u8 {
-        match f {
-            BitmapFormat::Bpp1 => 1,
-            BitmapFormat::Bpp2 => 2,
-            BitmapFormat::Bpp4 => 4,
-            BitmapFormat::Bpp8 => 8,
-        }
+        f as u8
     }
 }
 
@@ -131,10 +144,18 @@ pub fn stride_bytes(width: u16, fmt: BitmapFormat, rule: StrideRule) -> usize {
 /// - `%IKN` sub-records validate `flags & 0x1F` (bit 4 is part of the
 ///   mode field there — `0x12` is corrupt even though `0x02` is valid).
 ///
-/// Either way this is an **encoded mode**, not independent flag bits —
-/// hence an enum, not a flag set (no `bitflags`, per S3.1.1 decision: no
-/// verified independent bit-flag field exists in any format). Bits 5/6/7
-/// carry independent meanings and stay raw on [`BitmapHeader::flags`].
+/// Either way this is an **encoded mode**, not a set of independent
+/// flag bits: the low bits select one of the modes above, the valid
+/// range of that field differs per record family, and combinations
+/// outside the mode table must be decode *errors*, not representable
+/// unions. That is why this is an enum, not a flag set — `bitflags`
+/// was considered and deliberately omitted (S3.1.1 decision, reviewed
+/// and approved by the owner for the current representations): no
+/// verified independent bit-flag field exists in any format, and the
+/// flag *bytes* mix encoded mode fields with context-dependent single
+/// bits. Bits 5/6/7 have **unidentified meanings** — they are *not*
+/// verified to be independent flags; they stay raw on
+/// [`BitmapHeader::flags`] and are never interpreted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecondaryPlane {
     /// No secondary plane.
@@ -214,10 +235,16 @@ impl SecondaryPlane {
 /// the research docs and oracles confirm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BitmapHeader {
-    /// Width / height (BE u16 at +0x00/+0x02).
+    /// Image width in pixels (BE u16 at +0x00).
     pub width: u16,
+    /// Image height in pixels (BE u16 at +0x02).
     pub height: u16,
-    /// Raw `flags` byte at +0x04 (meanings above; read via helpers).
+    /// Raw `flags` byte at +0x04. Not a flag *set*: the low nibble is
+    /// the encoded secondary-plane mode (see [`SecondaryPlane`]), bit 4
+    /// selects the 32-byte ext form in this family, bit 0 doubles as
+    /// the transparency enable — and the meanings of bits 5/6/7 are
+    /// *unidentified* (not verified to be independent bits). Read via
+    /// the helpers below; nothing interprets the raw byte.
     pub flags: u8,
     /// The bpp byte at +0x05 decoded — `Err` for unsupported bytes keeps
     /// the raw byte representable for verbatim comparison instead of
@@ -427,34 +454,53 @@ impl<'a> BitmapData<'a> {
         self
     }
 
+    /// Image width in pixels (BE u16 at record +0x00).
     #[inline]
     pub const fn width(&self) -> u16 {
         self.width
     }
+
+    /// Image height in pixels (BE u16 at record +0x02).
     #[inline]
     pub const fn height(&self) -> u16 {
         self.height
     }
+
+    /// The decoded pixel format (byte at record +0x05).
     #[inline]
     pub const fn format(&self) -> BitmapFormat {
         self.format
     }
+
+    /// The row-stride family this plane was assembled under.
     #[inline]
     pub const fn stride_rule(&self) -> StrideRule {
         self.rule
     }
+
+    /// Row stride in bytes (`width × format × rule`, see
+    /// [`stride_bytes`]).
     #[inline]
     pub const fn stride(&self) -> usize {
         self.stride
     }
+
+    /// Whether the record is flagged as tiled fill (C-path flags bit 0).
     #[inline]
     pub const fn is_tiled(&self) -> bool {
         self.tiled
     }
+
+    /// The declared transparent palette index, if any (see
+    /// [`Self::with_transparent_index`]).
     #[inline]
     pub const fn transparent_index(&self) -> Option<u8> {
         self.transparent_index
     }
+
+    /// Whether a palette range was attached (all four formats are
+    /// indexed; a record may legitimately omit one only outside the
+    /// assembled main-plane paths, e.g. glyph masks).
     #[inline]
     pub fn has_palette(&self) -> bool {
         self.palette.is_some()
@@ -547,6 +593,30 @@ mod tests {
         }
         for b in [0u8, 3, 5, 6, 7, 16, 24, 0x80, 0xFF] {
             assert_eq!(BitmapFormat::try_from(b), Err(InvalidFormatByte(b)));
+        }
+    }
+
+    #[test]
+    fn discriminants_are_the_on_disk_bytes() {
+        // The explicit #[repr(u8)] discriminants must stay pinned to the
+        // on-disk bpl/bpp byte values (serialization contract, not an
+        // accident of declaration order).
+        assert_eq!(BitmapFormat::Bpp1 as u8, 1);
+        assert_eq!(BitmapFormat::Bpp2 as u8, 2);
+        assert_eq!(BitmapFormat::Bpp4 as u8, 4);
+        assert_eq!(BitmapFormat::Bpp8 as u8, 8);
+        for (b, f) in [
+            (1u8, BitmapFormat::Bpp1),
+            (2, BitmapFormat::Bpp2),
+            (4, BitmapFormat::Bpp4),
+            (8, BitmapFormat::Bpp8),
+        ] {
+            // encode == discriminant == bits_per_pixel, and decode
+            // round-trips both ways.
+            assert_eq!(f as u8, b);
+            assert_eq!(u8::from(f), b);
+            assert_eq!(BitmapFormat::try_from(u8::from(f)).unwrap(), f);
+            assert_eq!(f.bits_per_pixel(), b as usize);
         }
     }
 

@@ -103,7 +103,15 @@ font blobs located in the binary (`%FNT\x00\x02`, sizes
 `FontFile::parse` and every glyph reference over a 0x4000-cp sweep
 resolves or yields `None` with exact pixel extents. Reprised as
 `crates/haxial-font/tests/builtin_fonts.rs`, gated on
-`HAXIAL_BUILTIN_FONTS=/dir`. Conclusion: compile-time construction
+`HAXIAL_BUILTIN_FONTS=/dir`.
+
+> *S3.1.1/S3.1.2 update:* that probe and its crate were removed in
+> S3.1.1; the gate was **restored** in S3.1.2 as
+> `crates/haxial-compat/tests/builtin_fonts.rs` under the same
+> `HAXIAL_BUILTIN_FONTS=/dir` convention. See
+> `s3-1-1-correction-status.md` §6.
+
+Conclusion: compile-time construction
 (embedded extract → parse at startup into the borrowed model) is
 **feasible with zero parser work**; the open question is asset
 provenance/redistribution (owner gate), not format.
@@ -129,6 +137,11 @@ contract can be grown from real needs. See open items §4.
    crates + tests + this status doc + roadmap status line).
 
 ## 5. Reproducing verification
+
+> **Historical — commands below are the S3.1-era set and no longer
+> run as written** (the `haxial-font` crate and its `fnt_stats`
+> example were removed in S3.1.1; "56 tests" predates both corrections).
+> Current reproduction commands: `s3-1-1-correction-status.md` §7.
 
 ```sh
 cargo test --workspace                      # 56 tests, all default-on

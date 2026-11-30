@@ -39,13 +39,26 @@ pub enum SystemIconFormat {
 }
 
 /// A parsed `%MSI` record (borrowed from the containing file).
+///
+/// Fields stay **public** as a raw, transparent view of the decoded
+/// record: unlike `IconImage`, no method here depends on cross-field
+/// invariants being unmutatable — [`Self::bitmap_data`] re-checks them
+/// and answers `None` on inconsistency, so post-parse mutation of the
+/// public fields can only degrade lookups, never panic.
 #[derive(Debug, Clone)]
 pub struct SystemIcon<'a> {
+    /// Width in pixels (record +0x06; 1..=255 by parse validation).
     pub width: u8,
+    /// Height in pixels (record +0x07).
     pub height: u8,
+    /// Minimum width accepted by the legacy reader (+0x0C): real W/H
+    /// must *strictly* exceed the minimums.
     pub min_width: u8,
+    /// Minimum height (+0x0D).
     pub min_height: u8,
+    /// Decoded format byte (+0x0E); also fixes the row stride.
     pub format: SystemIconFormat,
+    /// Palette range (`(count−1 bytes + 1) × 4`), `None` for ARGB32.
     pub palette: Option<&'a [u8]>,
     /// Raw pixel plane (stride × height; `stride = W*4` for ARGB32).
     pub pixels: &'a [u8],
@@ -125,8 +138,12 @@ impl<'a> SystemIcon<'a> {
     }
 
     /// Assembled main plane for the indexed formats; `None` for ARGB32
-    /// (use [`Self::pixels`] raw). Always succeeds — parse validated the
-    /// exact length.
+    /// (use [`Self::pixels`] raw — no indexed view exists by design).
+    ///
+    /// Also `None` if the stored ranges do not match the declared
+    /// format/geometry — impossible straight out of [`Self::parse`],
+    /// but the fields are public, so a caller who mutates them after
+    /// parse gets a failed lookup, never a panic.
     pub fn bitmap_data(&self) -> Option<BitmapData<'a>> {
         let format = self.bitmap_format()?;
         BitmapData::new(

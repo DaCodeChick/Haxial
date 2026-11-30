@@ -39,13 +39,20 @@ pub struct CoordinateOverflow(&'static str);
 /// All arithmetic is saturating; coordinates never wrap around.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rect {
+    /// Left edge, inclusive.
     pub left: i32,
+    /// Top edge, inclusive.
     pub top: i32,
+    /// Right edge, exclusive (span is `right - left`).
     pub right: i32,
+    /// Bottom edge, exclusive (span is `bottom - top`).
     pub bottom: i32,
 }
 
 impl Rect {
+    /// Raw constructor: does not sort or validate. A rect with
+    /// non-positive span is representable; [`Self::is_empty`] flags it
+    /// and [`Self::normalized`] can repair the coordinate order.
     pub const fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
         Self {
             left,
@@ -82,6 +89,8 @@ impl Rect {
         self.bottom.saturating_sub(self.top)
     }
 
+    /// `true` when either span is non-positive: degenerate/inverted
+    /// rects are legal values but draw nothing.
     #[inline]
     pub const fn is_empty(self) -> bool {
         self.width() <= 0 || self.height() <= 0
@@ -190,14 +199,18 @@ impl TryFrom<Rect> for Quad {
 /// zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Size {
+    /// Width in pixels (`0` is representable and means empty).
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
 }
 
 impl Size {
+    /// Raw constructor (no validation).
     pub const fn new(width: u32, height: u32) -> Self {
         Self { width, height }
     }
+    /// `true` when either dimension is zero.
     #[inline]
     pub const fn is_empty(self) -> bool {
         self.width == 0 || self.height == 0
@@ -208,13 +221,21 @@ impl Size {
 /// for window frames and VWIN client quads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Quad {
+    /// Origin x (widget-scaled space for window frames; see module
+    /// docs on the four coordinate spaces).
     pub x: i32,
+    /// Origin y.
     pub y: i32,
+    /// Horizontal span; may be ≤ 0 for degenerate windows (see
+    /// [`Self::is_empty`]).
     pub width: i32,
+    /// Vertical span.
     pub height: i32,
 }
 
 impl Quad {
+    /// Raw constructor: keeps signed spans verbatim (negative widths
+    /// are meaningful raw data in the legacy scaling path, not errors).
     pub const fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
         Self {
             x,
@@ -235,13 +256,19 @@ impl Quad {
 /// this shape on disk as four packed bytes or one packed BE u32).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Insets {
+    /// Left inset/margin.
     pub left: i32,
+    /// Top inset/margin.
     pub top: i32,
+    /// Right inset/margin.
     pub right: i32,
+    /// Bottom inset/margin.
     pub bottom: i32,
 }
 
 impl Insets {
+    /// Raw constructor (insets may legitimately be negative; e.g. the
+    /// sign-extended raw 9-slice caps before clamping).
     pub const fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
         Self {
             left,
@@ -303,6 +330,7 @@ pub fn scale_i32(v: i32, num: i32, den: i32) -> i32 {
 pub struct ClipStack(Vec<Rect>);
 
 impl ClipStack {
+    /// An empty stack (clips nothing — [`Self::current`] is `None`).
     pub fn new() -> Self {
         Self::default()
     }
@@ -325,10 +353,14 @@ impl ClipStack {
         self.0.push(effective);
     }
 
+    /// Remove the innermost clip (no-op on an empty stack). The stack
+    /// never errors: unmatched pops are tolerated, mirroring the
+    /// balanced push/pop discipline of the legacy clip chain.
     pub fn pop(&mut self) {
         self.0.pop();
     }
 
+    /// Current nesting depth (number of pushed clips).
     pub fn depth(&self) -> usize {
         self.0.len()
     }

@@ -38,9 +38,12 @@
 //!   payloads reaching into neighboring records (observed: built-in E
 //!   rec1), and per-record extents are otherwise unpinned by the format.
 //! - bpp 24: the oracle tool's size formula for it is a Python
-//!   precedence artifact (`& ~3 * H`) and **zero** 24bpp records exist
-//!   anywhere (corpus + built-in). No verified semantics ⇒ reject, don't
-//!   guess ([`crate::Error::Format`]).
+//!   precedence artifact (`& ~3 * H`), and **no** record with a 24bpp
+//!   format byte occurs in parsed data (corpus + built-in probe; the
+//!   24-bit BGR entries of the runtime `default9slices` data are raw
+//!   blit surfaces, not `%IKN` records — see the `BitmapFormat` docs).
+//!   No verified semantics ⇒ reject, don't guess
+//!   ([`crate::Error::Format`]).
 //! - Pixel bit order: GDI-DIB conventions (MSB first, high nibble
 //!   first), consistent with the 4-byte-aligned row stride. Empirically
 //!   indistinguishable on sampled icons; revisit only if a rendering
@@ -49,32 +52,98 @@
 use crate::Result;
 use crate::bitmap::{BitmapData, BitmapFormat, SecondaryPlane, StrideRule, stride_bytes};
 
-/// One decoded image sub-record inside an `%IKN` record. Fields are the
-/// raw decoded header + byte ranges; [`Self::bitmap_data`] assembles the
-/// main plane when pixel semantics are needed.
+/// One decoded image sub-record inside an `%IKN` record.
+///
+/// The state is validated *and private*: `Icon::parse` only builds this
+/// type from sub-records whose declared palette / main-plane /
+/// secondary-plane ranges exist with exactly the computed lengths, and
+/// there is no mutation surface, so callers cannot invalidate the
+/// parse-time invariants behind [`Self::bitmap_data`] (which is
+/// nonetheless `Option`-returning — no public API here can panic).
 #[derive(Debug, Clone)]
 pub struct IconImage<'a> {
-    pub width: u16,
-    pub height: u16,
+    width: u16,
+    height: u16,
     /// Raw flags byte (low 5 bits = secondary plane mode, validated).
-    pub flags: u8,
-    pub format: BitmapFormat,
+    flags: u8,
+    format: BitmapFormat,
     /// Indexed formats always carry the palette in `%IKN` payloads.
-    pub palette: Option<&'a [u8]>,
+    palette: Option<&'a [u8]>,
     /// Main pixel plane: `stride(Aligned4) × height` bytes.
-    pub pixels: &'a [u8],
+    pixels: &'a [u8],
     /// Full-height secondary (shadow) plane, declared by flags low-5
     /// bits = 2/4/8. Never observed in real data — kept for reader
     /// fidelity.
-    pub secondary: Option<&'a [u8]>,
+    secondary: Option<&'a [u8]>,
     /// Where the payload was found (record-relative), for tooling.
-    pub payload_at: usize,
+    payload_at: usize,
 }
 
 impl<'a> IconImage<'a> {
-    /// Assemble the main plane for pixel-semantics access. Always
-    /// succeeds: `parse` guaranteed exact lengths when splitting.
-    pub fn bitmap_data(&self) -> BitmapData<'a> {
+    /// Image width in pixels (sub-record +0x00, BE u16).
+    #[inline]
+    pub const fn width(&self) -> u16 {
+        self.width
+    }
+
+    /// Image height in pixels (sub-record +0x02, BE u16).
+    #[inline]
+    pub const fn height(&self) -> u16 {
+        self.height
+    }
+
+    /// Raw flags byte (sub-record +0x04). The low 5 bits encode the
+    /// secondary-plane mode (validated at parse time); the meanings of
+    /// the remaining bits are unidentified and kept raw — decode via
+    /// [`SecondaryPlane::from_ikn_flags`] rather than testing bits
+    /// ad hoc.
+    #[inline]
+    pub const fn flags(&self) -> u8 {
+        self.flags
+    }
+
+    /// The decoded main-plane format (sub-record +0x05).
+    #[inline]
+    pub const fn format(&self) -> BitmapFormat {
+        self.format
+    }
+
+    /// The palette range (`(count−1 bytes + 1) × 4`, `[00RRGGBB]`),
+    /// stored *before* the pixels in the payload. Always `Some` for
+    /// parsed records (indexed formats carry their palette).
+    #[inline]
+    pub const fn palette(&self) -> Option<&'a [u8]> {
+        self.palette
+    }
+
+    /// The raw main pixel plane (`stride(Aligned4) × height` bytes).
+    #[inline]
+    pub const fn pixels(&self) -> &'a [u8] {
+        self.pixels
+    }
+
+    /// The secondary (shadow) plane bytes, present only when the flags
+    /// declare a 2/4/8bpp plane. Never observed in real data.
+    #[inline]
+    pub const fn secondary(&self) -> Option<&'a [u8]> {
+        self.secondary
+    }
+
+    /// Record-relative offset where the payload was found (for tooling
+    /// and tiling checks).
+    #[inline]
+    pub const fn payload_at(&self) -> usize {
+        self.payload_at
+    }
+
+    /// Assemble the main plane for pixel-semantics access.
+    ///
+    /// `None` only if the stored byte ranges do not match the declared
+    /// geometry — impossible for values produced by [`Icon::parse`]
+    /// (exact lengths validated at split time, fields private). Kept
+    /// `Option` instead of `expect` so the API cannot panic even if a
+    /// future refactor introduced a way to build an inconsistent value.
+    pub fn bitmap_data(&self) -> Option<BitmapData<'a>> {
         BitmapData::new(
             self.width,
             self.height,
@@ -83,7 +152,7 @@ impl<'a> IconImage<'a> {
             self.palette,
             self.pixels,
         )
-        .expect("sub-record split was validated at parse time")
+        .ok()
     }
 }
 
@@ -93,6 +162,8 @@ pub struct Icon<'a> {
     /// Raw path bytes (may be empty; may contain `/`-style directory
     /// prefixes — the field is display metadata, not a lookup key).
     pub path: &'a [u8],
+    /// Decoded image sub-records, one per sub-table entry, in table
+    /// order.
     pub images: Vec<IconImage<'a>>,
 }
 
@@ -193,11 +264,11 @@ mod tests {
         let ikn = Icon::parse(&r).unwrap();
         assert_eq!(ikn.path, b"data");
         assert_eq!(ikn.images.len(), 2);
-        assert_eq!(ikn.images[0].payload_at, 0x24);
-        assert_eq!(ikn.images[1].payload_at, 0xC4);
-        assert_eq!(ikn.images[1].pixels.len(), 16 * 32); // stride 16 * H 32
+        assert_eq!(ikn.images[0].payload_at(), 0x24);
+        assert_eq!(ikn.images[1].payload_at(), 0xC4);
+        assert_eq!(ikn.images[1].pixels().len(), 16 * 32); // stride 16 * H 32
         // The assembled view sees the same plane, stride-aware.
-        let img = ikn.images[1].bitmap_data();
+        let img = ikn.images[1].bitmap_data().unwrap();
         assert_eq!(img.stride(), 16);
         assert_eq!(img.pixel_bytes().len(), 16 * 32);
     }
@@ -230,10 +301,10 @@ mod tests {
         let ikn = Icon::parse(&r).unwrap();
         // sub1's chain (0xC4) is an offset, not a size: the payload is
         // exactly the rest of the record (24 + 512 bytes).
-        assert_eq!(ikn.images[1].payload_at, 0xC4);
+        assert_eq!(ikn.images[1].payload_at(), 0xC4);
         assert_eq!(
-            r.len() - ikn.images[1].payload_at,
-            ikn.images[1].palette.unwrap().len() + ikn.images[1].pixels.len()
+            r.len() - ikn.images[1].payload_at(),
+            ikn.images[1].palette().unwrap().len() + ikn.images[1].pixels().len()
         );
         // A chain pointing past the end is rejected (sub1 header at 0x18).
         let mut bad = r.clone();
@@ -260,6 +331,34 @@ mod tests {
         // Valid secondary plane (flags 0x02): 2bpp full plane follows.
         let r = ikn_record(b"", &[(8, 8, 0x02, 8, 2)], 0);
         let ikn = Icon::parse(&r).unwrap();
-        assert_eq!(ikn.images[0].secondary.map(|s| s.len()), Some(4 * 8));
+        assert_eq!(ikn.images[0].secondary().map(|s| s.len()), Some(4 * 8));
+    }
+
+    #[test]
+    fn bitmap_data_degrades_to_none_never_panics() {
+        // A state the parser cannot produce (pixels shorter than
+        // stride × height), built directly here — legal only inside
+        // this module because the fields are private, which is exactly
+        // the point: outside, no caller can reach this state. The
+        // public API contract: bitmap_data answers None, never panics.
+        let bad = IconImage {
+            width: 4,
+            height: 4,
+            flags: 0,
+            format: BitmapFormat::Bpp1,
+            palette: None,
+            pixels: &[0u8; 1],
+            secondary: None,
+            payload_at: 0,
+        };
+        assert!(bad.bitmap_data().is_none());
+        assert_eq!(bad.width(), 4);
+        assert_eq!(bad.height(), 4);
+        assert_eq!(bad.flags(), 0);
+        assert_eq!(bad.format(), BitmapFormat::Bpp1);
+        assert!(bad.palette().is_none());
+        assert_eq!(bad.pixels().len(), 1);
+        assert!(bad.secondary().is_none());
+        assert_eq!(bad.payload_at(), 0);
     }
 }

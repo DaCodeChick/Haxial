@@ -14,13 +14,19 @@ use crate::geometry::Rect;
 /// Per-side sizes (caps / margins / insets), raw u8 values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct NineSliceSides {
+    /// Left cap/margin size.
     pub left: u8,
+    /// Top cap/margin size.
     pub top: u8,
+    /// Right cap/margin size.
     pub right: u8,
+    /// Bottom cap/margin size.
     pub bottom: u8,
 }
 
 impl NineSliceSides {
+    /// Build from the on-disk packed order `[left, top, right, bottom]`
+    /// (9-slice caps at C-blob +0x0C..+0x0F).
     pub const fn from_ltrb(q: [u8; 4]) -> Self {
         Self {
             left: q[0],
@@ -30,6 +36,7 @@ impl NineSliceSides {
         }
     }
 
+    /// Uniform margin on all four sides.
     pub const fn all(v: u8) -> Self {
         Self {
             left: v,

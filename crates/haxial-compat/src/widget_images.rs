@@ -36,13 +36,19 @@ pub struct WidgetImage<'a> {
 /// Decoded E section content.
 #[derive(Debug, Clone)]
 pub enum WidgetImageEncoding<'a> {
+    /// v1 encoding: assembled from the fixed 192 × 16-byte slot table
+    /// (see module docs); only populated slots become records.
     V1(Vec<WidgetImage<'a>>),
+    /// v2 encoding (built-in containers): directory of `%IKN` records
+    /// — same record format as the F section (see [`crate::icons`]).
     V2(Vec<Icon<'a>>),
 }
 
 /// Borrowed E section view.
 #[derive(Debug, Clone)]
 pub struct WidgetImages<'a> {
+    /// Which encoding this section uses, selected by its encoding flag
+    /// byte (1 → V1, 2 → V2; other values are a parse error).
     pub encoding: WidgetImageEncoding<'a>,
 }
 
@@ -238,7 +244,7 @@ mod tests {
             panic!("wrong encoding")
         };
         assert_eq!(rs.len(), 2);
-        assert_eq!(rs[1].images[0].pixels.len(), 16 * 16); // stride 16 * H 16
+        assert_eq!(rs[1].images[0].pixels().len(), 16 * 16); // stride 16 * H 16
 
         // Inflated count with an all-zero table tail: clamped, zero
         // records, no error (legacy tolerance).
