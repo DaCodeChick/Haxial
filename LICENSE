@@ -1,0 +1,102 @@
+HAXIAL PUBLIC LICENSE NOTICE
+AGPL-3.0 with Haxial Independent Application Exception, version 1.0
+
+The Haxial software is licensed under the GNU Affero General Public
+License, version 3 (AGPLv3), with the additional permission below,
+granted under section 7 of that license by the applicable copyright
+holders.
+
+The unmodified AGPLv3 text is available at:
+https://www.gnu.org/licenses/agpl-3.0.txt
+A copy of that text must accompany this notice in distributions.
+
+HAXIAL INDEPENDENT APPLICATION EXCEPTION, VERSION 1.0
+
+1. Definitions
+
+"Covered Library" means the portions of Haxial for which the copyright
+holders expressly grant this exception, including modifications to those
+portions for which the exception remains in effect.
+
+"Independent Work" means a work that does not incorporate or adapt
+copyrightable implementation code of the Covered Library, except for
+interface material and generated material to the extent permitted by
+section 2 below. A work does not cease to be independent merely because
+it requires, calls, links to, extends through public interfaces, or is
+designed specifically to operate with the Covered Library. A modified
+version of the Covered Library is not an Independent Work.
+
+2. Permission for independent applications and extensions
+
+Notwithstanding the copyleft requirements of sections 5, 6 and 13 of
+AGPLv3, you may combine an Independent Work with the Covered Library,
+including by static or dynamic linking, compilation of generic code,
+macro expansion, inlining, plugin interfaces, or other integration
+mechanisms, and use, convey, or make the resulting combination available
+for remote network interaction under terms of your choice for the
+Independent Work.
+
+This permission extends to interface declarations, type definitions,
+and code emitted solely as a consequence of ordinary use of the
+Covered Library's public APIs, macros or generic facilities. It does
+not permit copying or adapting the Covered Library's implementation
+into an Independent Work to evade the obligations of this license.
+
+You are not required by this license to disclose the source code of an
+Independent Work, license it under AGPLv3, or supply its object files
+or other materials solely to enable relinking against a modified
+Covered Library. You are not required to provide installation
+information for the Independent Work solely because it is combined
+with the Covered Library.
+
+3. Obligations for the Covered Library
+
+The Covered Library itself, including modifications to its covered
+implementation, remains subject to AGPLv3. When conveying a combination
+in object-code form, you must comply with AGPLv3's applicable notice
+and Corresponding Source requirements for the Covered Library,
+including its modifications and the scripts and materials necessary
+to build the covered library itself. This exception excludes the
+Independent Work and its private implementation and build materials
+from those requirements solely to the extent they would otherwise be
+required because of the permitted combination.
+
+If you modify the Covered Library and users interact with that modified
+library remotely through a computer network, including through an
+Independent Work that exposes its functionality to those users, you
+must provide those users a prominent opportunity to receive the
+Corresponding Source of the modified Covered Library at no charge,
+through a network server by customary means, consistent with section
+13 of AGPLv3. No source disclosure of the Independent Work is required
+solely because of that interaction.
+
+Nothing in this exception requires public disclosure of modifications
+that are neither conveyed nor subject to the applicable remote-network
+source obligation. Nothing in this exception permits you to impose
+additional restrictions on recipients' exercise of AGPLv3 rights in
+the Covered Library itself.
+
+4. Notices and downstream rights
+
+Preserve applicable copyright notices, license notices, modification
+notices, and warranty disclaimers for the Covered Library. Provide the
+AGPLv3 license text and this exception with covered distributions.
+This exception does not grant rights in third-party material whose
+copyright holders have not granted it, nor does it grant trademark
+rights.
+
+Under section 7 of AGPLv3, a downstream recipient may remove this
+additional permission from a copy. If you contribute modifications,
+you may extend this exception to your modifications; you are not
+required to do so under AGPLv3. Consequently, the exception applies
+only to material for which the relevant copyright holders have granted
+it.
+
+5. Remaining terms
+
+Except as expressly permitted above, AGPLv3 applies without change,
+including its patent provisions, termination provisions, disclaimer
+of warranty and limitation of liability. This exception does not
+provide any warranty or additional liability undertaking.
+
+END OF HAXIAL INDEPENDENT APPLICATION EXCEPTION
