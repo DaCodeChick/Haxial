@@ -1,11 +1,12 @@
 [workspace]
-resolver = "2"
-members = ["crates/haxial-core", "crates/haxial-compat", "crates/haxial-font"]
+resolver = "3"
+members = ["crates/haxial-core", "crates/haxial-compat"]
 
 [workspace.package]
-edition = "2021"
-rust-version = "1.88" # API floor (slice::as_chunks 1.88, usize::is_multiple_of 1.87); verified on 1.100 — CI should pin and verify the floor
-license = "MIT OR Apache-2.0"
+edition = "2024"
+# Owner requirement (2026-11-29): target Rust 1.100+ / edition 2024 / resolver 3.
+# Verified on the installed toolchain (rustc/cargo 1.100.0, aarch64-apple-darwin).
+rust-version = "1.100"
 publish = false
 
 [workspace.lints.rust]
@@ -16,6 +17,7 @@ all = { level = "warn", priority = -1 } # project standard: zero warnings
 
 [workspace.dependencies]
 haxial-core = { path = "crates/haxial-core" }
+thiserror = "2"
 
 [profile.release]
 # Compatibility fidelity is verified in debug/test; keep release predictable.

@@ -4,10 +4,14 @@
 //! blob's `+0x0C` caps and `+0x10` margins). Painting splits a destination
 //! rect into nine pieces: four corner images drawn 1:1, four edge strips
 //! stretched along one axis, and a center stretched both ways.
+//!
+//! This module is *geometry only*: it knows nothing about blob layouts or
+//! where the cap sizes come from. Decoding caps from a legacy blob header
+//! is a `haxial-compat` concern.
 
-use super::super::geometry::Rect;
+use crate::geometry::Rect;
 
-/// Per-side sizes (caps / margins / insets), raw u8 as stored on disk.
+/// Per-side sizes (caps / margins / insets), raw u8 values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct NineSliceSides {
     pub left: u8,
@@ -59,7 +63,7 @@ impl NineSliceSides {
 pub fn slice_nine(dest: Rect, caps: NineSliceSides) -> [Rect; 9] {
     let w = dest.width().max(0);
     let h = dest.height().max(0);
-    // caps are u8, so each is already <= 255 (legacy clamp is a no-op here).
+    // caps are u8, so each is already <= 255 (no wraparound possible).
     let mut l = caps.left as i32;
     let mut r = caps.right as i32;
     if l + r > w {

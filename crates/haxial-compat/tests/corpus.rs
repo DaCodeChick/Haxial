@@ -1,9 +1,15 @@
 //! Corpus cross-validation: run the Rust parsers against every `.hap`
 //! under `refs/appearances/` and require exact agreement with the
-//! Python-oracle findings (see research docs 04/14/22). Skips silently
-//! when the corpus is absent (e.g. on a machine without `refs/`).
+//! Python-oracle findings (research docs 04/14/22, oracles
+//! `tools/research/hap_inspect.py` + `cstat.py`). Skips silently when
+//! the corpus is absent (e.g. a machine without `refs/`).
+//!
+//! Oracle baseline (verified runs, S3.1/S3.1.1): 111 files, all v1;
+//! 38 files carry a C section; 4101 part records; every pool tiles
+//! exactly from the pool start (0x840) to the section end.
 
-use haxial_compat::*;
+use haxial_compat::appearance::POOL_OFFSET;
+use haxial_compat::{HapFile, HapVersion, WidgetImageEncoding};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -38,8 +44,9 @@ fn name_of(p: &Path) -> String {
 }
 
 /// Every corpus file must parse, and every C section's blob pool must
-/// tile EXACTLY: sorted part records cover `[0x840, len)` with no gaps,
-/// no overlap, no sharing (oracle: 38/38 C-bearing files, 4101 parts).
+/// tile EXACTLY: directory offsets, sorted, start at the pool start and
+/// each record's computed extent ends exactly where the next begins
+/// (oracle: 38/38 C-bearing files, 4101 records, zero gaps).
 #[test]
 fn all_corpus_haps_parse_and_tile() {
     let files = corpus_files();
@@ -54,37 +61,33 @@ fn all_corpus_haps_parse_and_tile() {
         let name = name_of(path);
         let data = fs::read(path).unwrap();
         let hap = HapFile::parse(&data).unwrap_or_else(|e| panic!("{name}: {e}"));
-        // Corpus-wide survey: all files are version 1.
+        // Corpus-wide survey: all 111 files are container version 1.
         assert_eq!(hap.version, HapVersion::V1, "{name}: unexpected version");
-        if let Some(c) = &hap.c {
+        if let Some(c) = &hap.parts {
             c_files += 1;
-            let sec = c.data();
             let mut entries: Vec<(usize, u32)> = c.populated_slots().collect();
             assert!(!entries.is_empty(), "{name}: C section with zero parts");
             entries.sort_by_key(|&(_, o)| o);
-            let mut pos = 0usize; // pool-relative cursor
+            // Absolute-offset cursor: records cover [POOL_OFFSET, len).
+            let mut cursor = POOL_OFFSET;
             for (slot, off) in &entries {
-                let start = (*off as usize)
-                    .checked_sub(haxial_compat::appearance::POOL_OFFSET)
-                    .unwrap_or_else(|| panic!("{name}: slot {slot} offset {off:#x} below pool"));
-                assert_eq!(start, pos, "{name}: gap/overlap before slot {slot}");
+                assert_eq!(
+                    *off as usize, cursor,
+                    "{name}: gap/overlap/share before slot {slot}"
+                );
                 let part = c
                     .part(*slot)
                     .unwrap_or_else(|e| panic!("{name}: slot {slot}: {e}"))
-                    .expect("populated slot must decode");
-                pos += part.record_len;
+                    .unwrap_or_else(|| panic!("{name}: slot {slot} skipped, expected record"));
+                cursor += part.record_len;
                 total_parts += 1;
             }
-            assert_eq!(
-                pos,
-                sec.len() - haxial_compat::appearance::POOL_OFFSET,
-                "{name}: pool not exactly tiled"
-            );
+            assert_eq!(cursor, c.data().len(), "{name}: pool not exactly tiled");
         }
     }
     // Oracle totals from the corpus survey (tools/research/cstat.py run).
     assert_eq!(c_files, 38, "files with a C section");
-    assert_eq!(total_parts, 4101, "total part blobs across the corpus");
+    assert_eq!(total_parts, 4101, "total part records across the corpus");
 }
 
 /// Ground-truth spot checks against `hap_inspect.py` output.
@@ -104,39 +107,50 @@ fn spot_checks_against_python_oracle() {
     let data = load("cube.hap");
     if !data.is_empty() {
         let hap = HapFile::parse(&data).unwrap();
-        let c = hap.c.as_ref().unwrap();
+        let c = hap.parts.as_ref().unwrap();
         assert_eq!(c.populated_slots().count(), 121);
-        let (_, off) = c.populated_slots().min_by_key(|&(_, o)| o).unwrap();
+        // "first blob" = the record at the LOWEST directory offset (the
+        // oracle walks the pool, not the slot numbers).
+        let min_off = c.populated_slots().map(|(_, o)| o).min().unwrap();
         let first = (0..512)
-            .find(|s| c.slot_offset(*s) as usize == off as usize)
+            .find(|s| c.slot_offset(*s) == Some(min_off))
             .unwrap();
         let p = c.part(first).unwrap().unwrap();
         assert_eq!((p.header.width, p.header.height), (32, 32));
-        assert_eq!(p.header.palette_count, 1);
+        assert_eq!(p.header.palette_count(), 1);
         assert_eq!(p.record_len, 152);
     }
 
-    // iceIKle.hap: 111 slots; first blob 21x21 bpp8, 72 palette entries,
-    // record 20+288+504 = 812 bytes. (Also exercises the E-v1 path.)
+    // iceIKle.hap: 111 slots; first blob 21x21 bpp8, 72 palette
+    // entries, record 20+288+504 = 812 bytes. (Also exercises the E-v1
+    // path: 21x8bpp rows round to 24-byte strides.)
     let data = load("iceIKle.hap");
     if !data.is_empty() {
         let hap = HapFile::parse(&data).unwrap();
-        let c = hap.c.as_ref().unwrap();
+        let c = hap.parts.as_ref().unwrap();
         assert_eq!(c.populated_slots().count(), 111);
-        assert!(hap.e.is_some(), "iceIKle has an E section");
-        let (_, off) = c.populated_slots().min_by_key(|&(_, o)| o).unwrap();
+        let e = hap
+            .widget_images
+            .as_ref()
+            .expect("iceIKle has an E section");
+        assert!(
+            matches!(&e.encoding, WidgetImageEncoding::V1(blobs) if !blobs.is_empty()),
+            "iceIKle E is a v1 table with blobs"
+        );
+        let min_off = c.populated_slots().map(|(_, o)| o).min().unwrap();
         let first = (0..512)
-            .find(|s| c.slot_offset(*s) as usize == off as usize)
+            .find(|s| c.slot_offset(*s) == Some(min_off))
             .unwrap();
         let p = c.part(first).unwrap().unwrap();
         assert_eq!((p.header.width, p.header.height), (21, 21));
-        assert_eq!(p.header.palette_count, 72);
+        assert_eq!(p.header.palette_count(), 72);
         assert_eq!(p.record_len, 812);
     }
 }
 
 /// Robustness: arbitrary truncations of every corpus file must yield
 /// `Err` or `Ok` — never a panic (bounds-checked reader guarantee).
+/// Includes a full slot sweep after each parse.
 #[test]
 fn truncated_corpus_never_panics() {
     let files = corpus_files();
@@ -146,13 +160,21 @@ fn truncated_corpus_never_panics() {
     for path in &files {
         let name = name_of(path);
         let data = fs::read(path).unwrap();
-        let mut cuts: Vec<usize> = (0..data.len().min(0x200)).step_by(1).collect();
+        let mut cuts: Vec<usize> = (0..data.len().min(0x200)).collect();
         cuts.extend((0x200..data.len()).step_by(64));
         cuts.push(data.len());
         for cut in cuts {
             let r = std::panic::catch_unwind(|| {
                 let d = &data[..cut];
-                let _ = HapFile::parse(d);
+                if let Ok(hap) = HapFile::parse(d) {
+                    // Sweep every slot decode path too (slice bounds in
+                    // part() are part of the no-panic guarantee).
+                    if let Some(c) = &hap.parts {
+                        for slot in 0..512usize {
+                            let _ = c.part(slot);
+                        }
+                    }
+                }
             });
             if r.is_err() {
                 panic!("{name}: panic on truncated input (len {cut})");

@@ -1,19 +1,21 @@
-//! Built-in v2 object validation (S3.1 feasibility probe).
+//! Built-in v2 object validation (S3.1/S3.1.1 feasibility probe).
 //!
 //! The built-in Evil Chiaroscuro v2 container (the `%HAP\x00\x02` object
-//! embedded at VA 0x4683D4 of the original AppearanceEdit binary) cannot be
-//! committed here (asset redistribution rights unresolved). Set
-//! `HAXIAL_BUILTIN_V2=/path/to/blob.bin` to run the checks against a local
-//! extract; unset, this test passes vacuously.
+//! embedded at VA 0x4683D4 of the original AppearanceEdit binary) cannot
+//! be committed here (asset redistribution rights unresolved). Set
+//! `HAXIAL_BUILTIN_V2=/path/to/blob.bin` to run the checks against a
+//! local extract; unset, this test passes vacuously.
 //!
-//! Expected shape (documented in research doc 22 / S1 evidence):
+//! Expected shape (documented in research docs 20/22 / S1 evidence):
 //! A@0x88(0xbc) C@0x144(0x7838) D@0x797c(0xd8) E@0x7a54(0x233c)
 //! F@0x9d90(0x6b20) G@0x108b0(0x9f0); flags `01 01 02 02 01 01`;
-//! C: 142 parts, 18 with the ext block (flags & 0x10);
-//! E: v2, 36 %IKN entries; F: 25 %IKN records, 2 sub-records each;
-//! G: 20-entry dir (dir[0]=0 dummy), 19 %MSI cursor records (doc 20 §11.3).
+//! C: 142 records, 18 with the ext block (flags & 0x10), pool tiles
+//! exactly; E: v2, 36 directory entries (1 stale offset skipped → 35
+//! records); F: 25 %IKN records, 2 sub-images each; G: 20-entry
+//! directory (entry 0 = zero dummy) → 19 %MSI cursor records.
 
-use haxial_compat::*;
+use haxial_compat::appearance::POOL_OFFSET;
+use haxial_compat::{HapFile, HapVersion, WidgetImageEncoding};
 
 fn builtin() -> Option<Vec<u8>> {
     std::env::var("HAXIAL_BUILTIN_V2")
@@ -29,41 +31,45 @@ fn builtin_v2_container_parses() {
     };
     let hap = HapFile::parse(&data).expect("built-in v2 blob must parse");
     assert_eq!(hap.version, HapVersion::V2);
-    let c = hap.c.as_ref().expect("C present");
-    let parts: Vec<usize> = c.populated_slots().map(|(s, _)| s).collect();
-    assert_eq!(parts.len(), 142, "built-in C part count");
-    // Every populated slot decodes, and pool tiles exactly (as elsewhere).
-    let mut pos = 0usize;
+
+    // C: 142 records, exact pool tiling, 18 ext-block records.
+    let c = hap.parts.as_ref().expect("C present");
     let mut entries: Vec<(usize, u32)> = c.populated_slots().collect();
+    assert_eq!(entries.len(), 142, "built-in C record count");
     entries.sort_by_key(|&(_, o)| o);
+    let mut cursor = POOL_OFFSET;
     let mut ext_count = 0;
     for (slot, off) in &entries {
-        assert_eq!(*off as usize - haxial_compat::appearance::POOL_OFFSET, pos);
-        let p = c.part(*slot).unwrap().unwrap();
+        assert_eq!(*off as usize, cursor, "gap/overlap before slot {slot}");
+        let p = c
+            .part(*slot)
+            .unwrap_or_else(|e| panic!("slot {slot}: {e}"))
+            .unwrap_or_else(|| panic!("slot {slot} skipped, expected record"));
         if p.ext.is_some() {
             ext_count += 1;
         }
-        pos += p.record_len;
+        cursor += p.record_len;
     }
-    assert_eq!(ext_count, 18, "ext-block parts (flags & 0x10)");
-    let e = hap.e.as_ref().expect("E present (v2)");
+    assert_eq!(cursor, c.data().len(), "built-in pool not exactly tiled");
+    assert_eq!(ext_count, 18, "ext-block records (flags & 0x10)");
+
+    // E: v2 %IKN directory; the one stale (out-of-range) offset is
+    // skipped exactly like the legacy walker, leaving 35 records.
+    let e = hap.widget_images.as_ref().expect("E present (v2)");
     match &e.encoding {
-        EEncoding::V2(recs) => {
-            assert_eq!(recs.len(), 36 - 1, "36 dir entries, 1 stale offset skipped")
+        WidgetImageEncoding::V2(recs) => {
+            assert_eq!(recs.len(), 35, "36 dir entries, 1 stale offset skipped")
         }
-        other => panic!(
-            "expected v2 E encoding, got {other:?}",
-            other = format!("{other:?}")
-        ),
+        WidgetImageEncoding::V1(_) => panic!("built-in E is v2, not v1"),
     }
-    assert_eq!(hap.f.len(), 25, "F %IKN records");
+
+    // F: 25 %IKN records, each with exactly 2 sub-images.
+    assert_eq!(hap.icons.len(), 25, "F %IKN records");
     assert!(
-        hap.f.iter().all(|r| r.subs.len() == 2),
-        "F records have 2 sub-records"
+        hap.icons.iter().all(|r| r.images.len() == 2),
+        "F records have 2 sub-images"
     );
-    assert_eq!(
-        hap.g.len(),
-        19,
-        "G %MSI cursor records (20-entry dir, [0]=dummy)"
-    );
+
+    // G: 19 %MSI cursor records (20-entry directory, entry 0 = dummy).
+    assert_eq!(hap.system_icons.len(), 19, "G %MSI cursor records");
 }

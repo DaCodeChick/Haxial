@@ -3,11 +3,11 @@ name = "haxial-core"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
 publish.workspace = true
-description = "Engine-owned foundation types: bounds-checked readers, geometry, hash keys, Bitmap9 pixel model."
+description = "Format-independent engine foundation: geometry, clipping, nine-slice geometry, color, hash keys."
 
 [dependencies]
+thiserror = { workspace = true }
 
 [lints]
 workspace = true

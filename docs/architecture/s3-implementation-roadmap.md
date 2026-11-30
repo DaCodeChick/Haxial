@@ -6,7 +6,9 @@ S3.0a/S3.0a.1 checkpoint sections added; S3.1 font-format and built-in-
 appearance feasibility wording corrected; S3.2 pointer to doc 28 /
 `data/win32/` added. S3 implementation authorization is per-milestone:
 **S3.1 authorized by the owner and implemented 2026-11-29** (see
-`s3-1-foundation-status.md`); S3.2+ require separate authorization.
+`s3-1-foundation-status.md`); **S3.1.1 corrective milestone implemented
+2026-11-29, pending owner review** (see `s3-1-1-correction-status.md`);
+S3.2+ require separate authorization.
 Companion documents: `rust-workspace.md` (decisions),
 `s3-handoff.md` (implementation handoff).
 
@@ -71,11 +73,15 @@ remains PRESERVED OPEN (owner directive).
 
 *Status 2026-11-29: implemented and verified; owner decisions recorded
 (font-definition deferral until consumer exists; MSRV 1.88 accepted as
-declared API floor). See
-`docs/architecture/s3-1-foundation-status.md` (criterion → verification →
-evidence).*
+declared API floor — **since superseded by S3.1.1**: owner requirement is
+Rust 1.100+/edition 2024/resolver 3, and the 3-crate split was corrected
+to two crates with legacy `.fnt` decoding in `haxial-compat::fnt`). See
+`docs/architecture/s3-1-foundation-status.md` (pre-correction record) and
+`docs/architecture/s3-1-1-correction-status.md` (current state).*
 
 **Initial crates:** `haxial-core`, `haxial-compat`, `haxial-font`.
+*(Actual implemented workspace after S3.1.1: `haxial-core` +
+`haxial-compat`; legacy `.fnt` decoding lives in `haxial-compat::fnt`.)*
 
 Establish:
 - Rust workspace foundations (edition, lints, MSRV confirmed at kickoff —

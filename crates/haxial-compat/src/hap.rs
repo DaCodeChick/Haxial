@@ -1,4 +1,5 @@
-//! The `.hap` container: header, region layout, Block A, D section.
+//! The `.hap` container: header, region layout, metadata block, color
+//! table, image sections.
 //!
 //! Header (0x88 bytes, big-endian):
 //!
@@ -6,10 +7,10 @@
 //! +0x00  4  "%HAP"
 //! +0x04  2  u16 version (1 or 2)
 //! +0x06  2  reserved
-//! +0x08  4  u32 field (opaque, copied verbatim by the tool)
+//! +0x08  4  u32 field (opaque, kept verbatim)
 //! +0x0C  1  option nibbles (editor display setting; parsed, not used)
-//! +0x2C  4  u32 Block A offset (must be 0x88)
-//! +0x30  4  u32 Block A size
+//! +0x2C  4  u32 metadata-block offset (must be 0x88)
+//! +0x30  4  u32 metadata-block size
 //! +0x34  4  C section offset   +0x38 size
 //! +0x3C  4  D section offset   +0x40 size
 //! +0x44  4  E section offset   +0x48 size
@@ -18,21 +19,27 @@
 //! +0x7C  6  section flags: [C, D-valid, D-enc, E-enc, F-valid, G-valid]
 //! ```
 //!
-//! **Region invariant (CONFIRMED on 111/111 corpus files + the built-in v2
-//! object):** regions lie contiguously from 0x88 in A → C → D → E → F → G
-//! order (zero-size sections are absent), and the last region ends exactly
-//! at EOF. The parser enforces this: stray bytes or gaps are an error, not
-//! a silent ignore.
+//! **Region invariant (CONFIRMED on 111/111 corpus files + the built-in
+//! v2 object):** regions lie contiguously from 0x88 in
+//! metadata → C → D → E → F → G order (zero-size sections are absent),
+//! and the last region ends exactly at EOF. The parser enforces this:
+//! stray bytes or gaps are an error, not a silent ignore.
+//!
+//! *Zero-size* sections commonly carry stale, arbitrary offset values
+//! (82 of the 111 corpus files carry at least one; re-measured
+//! 2026-11-29 — an earlier "11 files" note did not reproduce) — legal,
+//! ignored, exactly like the legacy reader. Only sections with non-zero
+//! size participate in tiling.
 //!
 //! Flags: byte 0x7C (C) and 0x7D (D) must be 1 when those sections are
-//! present; 0x7E selects D encoding (1 = v1 204-word permutation table,
-//! 2 = v2 54-word direct); 0x7F selects E encoding; 0x80/0x81 gate F/G
-//! presence. F/G use the `%IKN`/`%MSI` record readers.
+//! present; 0x7E selects the D encoding (1 = v1 204-word permutation
+//! table, 2 = v2 54-word direct); 0x7F selects the E encoding; 0x80/0x81
+//! gate F/G presence. F/G use the `%IKN`/`%MSI` record readers.
 
-use crate::appearance::CSection;
-use crate::e_section::ESection;
-use crate::ink::IknRecord;
-use crate::system_icon::MsiRecord;
+use crate::appearance::AppearanceParts;
+use crate::icons::Icon;
+use crate::system_icons::SystemIcon;
+use crate::widget_images::WidgetImages;
 use crate::{Error, Result};
 
 /// Container version.
@@ -44,32 +51,35 @@ pub enum HapVersion {
 
 /// D-section color-word encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DEncoding {
+pub enum ColorTableEncoding {
     /// v1: 204 LE u32 color words (runtime permutation applied later).
     V1Table,
     /// v2: 54 LE u32 color words direct, plus an opaque extended color
-    /// dictionary (verified consumed by the region check, not interpreted).
+    /// dictionary (verified consumed by the region check, not
+    /// interpreted).
     V2Direct,
 }
 
 /// Parsed D section (color word table).
 #[derive(Debug, Clone)]
-pub struct DSection<'a> {
-    pub encoding: DEncoding,
+pub struct ColorTable<'a> {
+    pub encoding: ColorTableEncoding,
     /// LE u32 words, decoded from the file's stored order. Values are raw
-    /// `0x00BBGGRR` GDI color words; use `haxial_core::Rgba8::from_le00bbggrr`.
+    /// `0x00BBGGRR` GDI color words; decode with
+    /// [`crate::color::from_le00bbggrr`].
     pub words: Vec<u32>,
     /// v2 only: bytes past the 54-word table (opaque dictionary payload).
     pub extra: Option<&'a [u8]>,
 }
 
-/// Block A (metadata + up to four display-resource strings).
+/// The metadata block (legacy name: "Block A"): appearance metadata plus
+/// up to four display-resource string regions.
 #[derive(Debug, Clone)]
-pub struct BlockA<'a> {
-    /// The fixed-shape metadata prefix (0x34 bytes).
+pub struct AppearanceMetadata<'a> {
+    /// The fixed-shape metadata prefix (0x34 bytes, kept raw).
     pub prefix: &'a [u8],
-    /// The four declared resource regions (font/text/pict/... slots); may
-    /// be empty. Sizes are as declared — content is not re-parsed.
+    /// The four declared resource regions (font/text/pict/... slots);
+    /// may be empty. Sizes are as declared — content is not re-parsed.
     pub resources: [&'a [u8]; 4],
 }
 
@@ -77,24 +87,29 @@ pub struct BlockA<'a> {
 #[derive(Debug, Clone)]
 pub struct HapFile<'a> {
     pub version: HapVersion,
-    /// Editor option nibbles at +0x0C (low nibble = dark-mode flag in the
-    /// tool's usage; stored raw).
+    /// Editor option nibbles at +0x0C (low nibble = dark-mode flag in
+    /// the tool's usage; stored raw).
     pub option_value: u8,
-    /// Opaque u32 at +0x08.
+    /// Opaque u32 at +0x08 (kept verbatim; no verified semantics).
     pub field_08: u32,
-    pub block_a: BlockA<'a>,
-    pub c: Option<CSection<'a>>,
-    pub d: Option<DSection<'a>>,
-    pub e: Option<ESection<'a>>,
-    /// F section `%IKN` records (v2 containers only in all observed data).
-    pub f: Vec<IknRecord<'a>>,
-    /// G section `%MSI` records (v2 containers only in all observed data).
-    pub g: Vec<MsiRecord<'a>>,
+    pub metadata: AppearanceMetadata<'a>,
+    /// C section: appearance part directory + blob pool.
+    pub parts: Option<AppearanceParts<'a>>,
+    /// D section: color table.
+    pub colors: Option<ColorTable<'a>>,
+    /// E section: per-widget image store (v1 table or v2 `%IKN`).
+    pub widget_images: Option<WidgetImages<'a>>,
+    /// F section `%IKN` records (v2 containers only in all observed
+    /// data).
+    pub icons: Vec<Icon<'a>>,
+    /// G section `%MSI` system-icon records (v2 containers only in all
+    /// observed data).
+    pub system_icons: Vec<SystemIcon<'a>>,
 }
 
-/// Read the four Block A resource sizes (one byte each at A+0x22..0x26)
-/// and slice the resource area starting at A+0x34.
-fn parse_block_a(a: &[u8]) -> Result<BlockA<'_>> {
+/// Read the four metadata-block resource sizes (one byte each at
+/// A+0x22..0x26) and slice the resource area starting at A+0x34.
+fn parse_metadata(a: &[u8]) -> Result<AppearanceMetadata<'_>> {
     if a.len() < 0x34 {
         return Err(Error::SectionTooSmall {
             section: "A",
@@ -103,8 +118,8 @@ fn parse_block_a(a: &[u8]) -> Result<BlockA<'_>> {
         });
     }
     // Resources are length-prefixed *bytes*: each size is a single byte
-    // (oracle: hap_inspect.block_a). Trailing slack in the block is legal
-    // (the writer pads), so only overruns are errors.
+    // (oracle: hap_inspect.block_a). Trailing slack in the block is
+    // legal (the writer pads), so only overruns are errors.
     let mut off = 0x34usize;
     let mut resources: [&[u8]; 4] = [&[], &[], &[], &[]];
     for i in 0..4 {
@@ -120,15 +135,15 @@ fn parse_block_a(a: &[u8]) -> Result<BlockA<'_>> {
         resources[i] = &a[off..end];
         off = end;
     }
-    Ok(BlockA {
+    Ok(AppearanceMetadata {
         prefix: &a[..0x34],
         resources,
     })
 }
 
-fn parse_d<'a>(d: &'a [u8], flag: u8) -> Result<DSection<'a>> {
+fn parse_colors(d: &[u8], flag: u8) -> Result<ColorTable<'_>> {
     let (enc, fixed_words, split) = match flag {
-        1 => (DEncoding::V1Table, 204, d.len()),
+        1 => (ColorTableEncoding::V1Table, 204, d.len()),
         2 => {
             if d.len() < 54 * 4 {
                 return Err(Error::SectionTooSmall {
@@ -137,13 +152,13 @@ fn parse_d<'a>(d: &'a [u8], flag: u8) -> Result<DSection<'a>> {
                     min: 54 * 4,
                 });
             }
-            (DEncoding::V2Direct, 54, 54 * 4)
+            (ColorTableEncoding::V2Direct, 54, 54 * 4)
         }
         other => {
             return Err(Error::BadEncodingFlag {
                 section: "D",
                 flag: other,
-            })
+            });
         }
     };
     if d.len() < fixed_words * 4 {
@@ -155,7 +170,7 @@ fn parse_d<'a>(d: &'a [u8], flag: u8) -> Result<DSection<'a>> {
     }
     // v1: every 4-byte word in the section is a color word (204 in
     // practice; extra words tolerated as opaque after conversion).
-    let n_words = if enc == DEncoding::V1Table {
+    let n_words = if enc == ColorTableEncoding::V1Table {
         d.len() / 4
     } else {
         54
@@ -166,21 +181,32 @@ fn parse_d<'a>(d: &'a [u8], flag: u8) -> Result<DSection<'a>> {
         .iter()
         .map(|c| u32::from_le_bytes(*c))
         .collect();
-    let extra = if enc == DEncoding::V2Direct && split < d.len() {
+    let extra = if enc == ColorTableEncoding::V2Direct && split < d.len() {
         Some(&d[split..])
     } else {
         None
     };
-    Ok(DSection {
+    Ok(ColorTable {
         encoding: enc,
         words,
         extra,
     })
 }
 
+/// Iterate `[u32 BE count][count × u32 BE offsets]` directory entries,
+/// clamping the declared count to the section capacity and skipping
+/// zero/out-of-range offsets (legacy-reader parity).
+fn directory_entries(s: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    let declared = u32::from_be_bytes(s[..4].try_into().unwrap()) as usize;
+    let count = declared.min(s.len() / 4 - 1);
+    (0..count)
+        .map(move |i| u32::from_be_bytes(s[4 + i * 4..8 + i * 4].try_into().unwrap()) as usize)
+        .filter(|&off| off != 0 && off < s.len())
+}
+
 impl<'a> HapFile<'a> {
-    /// Parse a complete `.hap` file (the file bytes, exactly as they appear
-    /// on disk / in the exe blob).
+    /// Parse a complete `.hap` file (the file bytes, exactly as they
+    /// appear on disk / in the exe blob).
     pub fn parse(data: &'a [u8]) -> Result<Self> {
         if data.len() < 0x88 {
             return Err(Error::FileTooSmall(data.len()));
@@ -214,7 +240,7 @@ impl<'a> HapFile<'a> {
             }
             r
         };
-        // A's offset field is fixed to 0x88 by the format.
+        // The metadata block's offset field is fixed to 0x88 by the format.
         if secs[0].1 != 0x88 {
             return Err(Error::RegionGap {
                 region: "A",
@@ -222,10 +248,6 @@ impl<'a> HapFile<'a> {
                 found: secs[0].1,
             });
         }
-        // Region walk. **Only non-empty regions participate in tiling.**
-        // Empirically (11/111 files), zero-size sections carry stale,
-        // arbitrary offset values (e.g. "E absent, off=0x12304") — those
-        // are legal and must be ignored, exactly like the legacy reader.
         let mut cursor = 0x88usize;
         for (name, off, size) in secs.iter() {
             if *size == 0 {
@@ -256,7 +278,7 @@ impl<'a> HapFile<'a> {
             return Err(Error::TrailingBytes(data.len() - cursor));
         }
 
-        // Section flag validity (0x7C..0x82), cross-checked against presence.
+        // Section flag validity (0x7C..0x82).
         let flags_ok = flags[0] == 1
             && flags[1] == 1
             && matches!(flags[2], 1 | 2)
@@ -272,28 +294,24 @@ impl<'a> HapFile<'a> {
             &data[off..off + size]
         };
 
-        let block_a = parse_block_a(section_slice(0))?;
+        let metadata = parse_metadata(section_slice(0))?;
 
         // Section *presence* is by declared size (stale offsets ignored).
-        let c = if secs[1].2 != 0 {
-            Some(CSection::parse(section_slice(1))?)
-        } else {
-            None
+        let parts = match secs[1].2 {
+            0 => None,
+            _ => Some(AppearanceParts::parse(section_slice(1))?),
+        };
+        let colors = match secs[2].2 {
+            0 => None,
+            _ => Some(parse_colors(section_slice(2), flags[2])?),
+        };
+        let widget_images = match secs[3].2 {
+            0 => None,
+            _ => Some(WidgetImages::parse(section_slice(3), flags[3])?),
         };
 
-        let d = if secs[2].2 != 0 {
-            Some(parse_d(section_slice(2), flags[2])?)
-        } else {
-            None
-        };
-        let e = if secs[3].2 != 0 {
-            Some(ESection::parse(section_slice(3), flags[3])?)
-        } else {
-            None
-        };
-
-        // F: [u32 count][count x u32 offsets] -> %IKN records.
-        let f = if secs[4].2 != 0 {
+        // F: directory of %IKN records (presence already gated by size).
+        let icons = if secs[4].2 != 0 {
             if flags[4] != 1 {
                 return Err(Error::BadEncodingFlag {
                     section: "F",
@@ -308,23 +326,16 @@ impl<'a> HapFile<'a> {
                     min: 4,
                 });
             }
-            let declared = u32::from_be_bytes(s[..4].try_into().unwrap()) as usize;
-            let count = declared.min(s.len() / 4 - 1);
-            let mut recs = Vec::new();
-            for i in 0..count {
-                let off = u32::from_be_bytes(s[4 + i * 4..8 + i * 4].try_into().unwrap()) as usize;
-                if off == 0 || off >= s.len() {
-                    continue; // oracle-tool parity: skip degenerate entries
-                }
-                recs.push(IknRecord::parse(&s[off..])?);
-            }
-            recs
+            directory_entries(s)
+                .map(|off| Icon::parse(&s[off..]))
+                .collect::<Result<Vec<_>>>()?
         } else {
             Vec::new()
         };
 
-        // G: [u32 slot_count][slots x u32 offsets] -> %MSI records.
-        let g = if secs[5].2 != 0 {
+        // G: directory of %MSI records (built-in: 20 entries, entry 0 is
+        // a zero dummy offset -> 19 records).
+        let system_icons = if secs[5].2 != 0 {
             if flags[5] != 1 {
                 return Err(Error::BadEncodingFlag {
                     section: "G",
@@ -339,17 +350,9 @@ impl<'a> HapFile<'a> {
                     min: 4,
                 });
             }
-            let declared = u32::from_be_bytes(s[..4].try_into().unwrap()) as usize;
-            let count = declared.min(s.len() / 4 - 1);
-            let mut recs = Vec::new();
-            for i in 0..count {
-                let off = u32::from_be_bytes(s[4 + i * 4..8 + i * 4].try_into().unwrap()) as usize;
-                if off == 0 || off >= s.len() {
-                    continue; // oracle-tool parity: skip degenerate entries
-                }
-                recs.push(MsiRecord::parse(&s[off..])?);
-            }
-            recs
+            directory_entries(s)
+                .map(|off| SystemIcon::parse(&s[off..]))
+                .collect::<Result<Vec<_>>>()?
         } else {
             Vec::new()
         };
@@ -358,12 +361,12 @@ impl<'a> HapFile<'a> {
             version,
             option_value,
             field_08,
-            block_a,
-            c,
-            d,
-            e,
-            f,
-            g,
+            metadata,
+            parts,
+            colors,
+            widget_images,
+            icons,
+            system_icons,
         })
     }
 }
@@ -372,7 +375,8 @@ impl<'a> HapFile<'a> {
 mod tests {
     use super::*;
     use crate::appearance::{DIR_OFFSET, POOL_OFFSET};
-    use crate::e_section::EEncoding;
+    use crate::fixtures;
+    use crate::widget_images::WidgetImageEncoding;
 
     fn header_with_regions(regions: &[(usize, usize)]) -> Vec<u8> {
         let mut h = vec![0u8; 0x88];
@@ -392,13 +396,13 @@ mod tests {
 
     #[test]
     fn minimal_valid_file() {
-        // A only, exactly to EOF.
+        // Metadata block only, exactly to EOF.
         let mut data = header_with_regions(&[(0x88, 0x34)]);
         data.resize(0x88 + 0x34, 0);
         let f = HapFile::parse(&data).unwrap();
         assert_eq!(f.version, HapVersion::V1);
-        assert!(f.c.is_none());
-        assert!(f.f.is_empty() && f.g.is_empty());
+        assert!(f.parts.is_none());
+        assert!(f.icons.is_empty() && f.system_icons.is_empty());
     }
 
     #[test]
@@ -415,10 +419,11 @@ mod tests {
             Err(Error::RegionGap { .. })
         ));
         // A real-file quirk that must NOT error: zero-size E with a stale
-        // non-zero offset (11/111 corpus files have this).
+        // non-zero offset (82/111 corpus files have at least one such
+        // stale entry — see module docs).
         let data = header_with_regions(&[(0x88, 0x40), (0, 0), (0xc8, 0x330), (0x1000, 0)]);
         let mut data2 = data;
-        data2.resize(0x88 + 0x40 + 0x330, 0); // A + D(204 words) to EOF; E stale-off ignored
+        data2.resize(0x88 + 0x40 + 0x330, 0); // A + D(204 words) to EOF; stale E ignored
         assert!(HapFile::parse(&data2).is_ok());
     }
 
@@ -453,10 +458,10 @@ mod tests {
 
     #[test]
     fn v2_full_container_like_builtin() {
-        use crate::testutil;
-        // Mirror the built-in v2 object's *shape and content kinds*: A +
-        // C(dir + one blob at the pool start, like real tiling) + D(54
-        // words) + E(v2 %IKN) + F(%IKN "data"-style pair) + G(%MSI).
+        // Mirror the built-in v2 object's *shape and content kinds*:
+        // A + C (dir + one blob at the pool start, like real tiling) +
+        // D (54 words) + E (v2 %IKN) + F (%IKN "data"-style pair) +
+        // G (%MSI).
         let c_blob: Vec<u8> = {
             let mut b = vec![
                 0x00, 0x04, 0x00, 0x04, 0x01, 0x08, 0x01, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0,
@@ -464,19 +469,18 @@ mod tests {
             b.extend_from_slice(&[0u8; 8 + 16]); // pal 2 + 4x4 stride-4
             b
         };
-        let mut c = vec![0u8; 0x840];
+        let mut c = vec![0u8; POOL_OFFSET];
         c[DIR_OFFSET + 4..][..4].copy_from_slice(&(POOL_OFFSET as u32).to_be_bytes());
         c.extend_from_slice(&c_blob);
         let d: Vec<u8> = vec![0x11; 54 * 4];
-        let e = testutil::dir_section(&[testutil::ikn_record(b"", &[(8, 8, 0, 4, 2)], 0)]);
-        let f = testutil::dir_section(&[testutil::ikn_record(
+        let e = fixtures::dir_section(&[fixtures::ikn_record(b"", &[(8, 8, 0, 4, 2)], 0)]);
+        let f = fixtures::dir_section(&[fixtures::ikn_record(
             b"data",
             &[(13, 16, 1, 4, 8), (25, 32, 1, 4, 6)],
             0,
         )]);
-        let g = testutil::dir_section(&[testutil::msi_record(12, 16, 2, 3)]);
+        let g = fixtures::dir_section(&[fixtures::msi_record(12, 16, 2, 3)]);
 
-        let mut data: Vec<u8> = Vec::new();
         let regions: Vec<(usize, usize)> = {
             let mut off = 0x88;
             let mut v = Vec::new();
@@ -492,36 +496,38 @@ mod tests {
         h[0x7F] = 2;
         h[0x80] = 1;
         h[0x81] = 1;
+        let mut data: Vec<u8> = Vec::new();
         data.extend_from_slice(&h);
-        data.resize(0x88 + 0x40, 0); // A
+        data.resize(0x88 + 0x40, 0); // metadata block
         data.extend_from_slice(&c);
         data.extend_from_slice(&d);
         data.extend_from_slice(&e);
         data.extend_from_slice(&f);
         data.extend_from_slice(&g);
-        let f = HapFile::parse(&data).unwrap();
-        assert_eq!(f.version, HapVersion::V2);
-        assert_eq!(f.d.as_ref().unwrap().words.len(), 54);
+        let file = HapFile::parse(&data).unwrap();
+        assert_eq!(file.version, HapVersion::V2);
+        assert_eq!(file.colors.as_ref().unwrap().words.len(), 54);
         assert!(matches!(
-            f.d.as_ref().unwrap().encoding,
-            DEncoding::V2Direct
+            file.colors.as_ref().unwrap().encoding,
+            ColorTableEncoding::V2Direct
         ));
-        // E parsed its one %IKN record; F parsed the 2-sub record; G the %MSI.
-        let e = f.e.as_ref().unwrap();
-        let EEncoding::V2(recs) = &e.encoding else {
+        // E parsed its one %IKN record; F parsed the 2-image record; G
+        // the %MSI.
+        let e = file.widget_images.as_ref().unwrap();
+        let WidgetImageEncoding::V2(recs) = &e.encoding else {
             panic!("wrong encoding")
         };
         assert_eq!(recs.len(), 1);
-        assert_eq!(f.f.len(), 1);
-        assert_eq!(f.f[0].path, b"data");
-        assert_eq!(f.f[0].subs.len(), 2);
-        assert_eq!(f.g.len(), 1);
+        assert_eq!(file.icons.len(), 1);
+        assert_eq!(file.icons[0].path, b"data");
+        assert_eq!(file.icons[0].images.len(), 2);
+        assert_eq!(file.system_icons.len(), 1);
         // C blob decodes through the whole stack (blob at pool start).
-        let p = f.c.as_ref().unwrap().part(1).unwrap().unwrap();
-        assert_eq!((p.image.width, p.image.height), (4, 4));
+        let p = file.parts.as_ref().unwrap().part(1).unwrap().unwrap();
+        assert_eq!((p.data.width(), p.data.height()), (4, 4));
 
-        // Corrupt one F record payload byte-count (chop the pool): the
-        // second sub's payload no longer fits -> whole file rejected.
+        // Corrupt the F record pool (chop 8 bytes): the second image's
+        // payload no longer fits -> whole file rejected.
         let mut bad = data.clone();
         bad.truncate(data.len() - 8);
         assert!(HapFile::parse(&bad).is_err());

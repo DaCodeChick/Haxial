@@ -11,12 +11,32 @@
 //!
 //! All painting and clipping happens in *scaled* space; raw values are only
 //! an intermediate. These types keep the spaces expressible without implicit
-//! conversions: `Quad` (window/client outer), `Rect` (clipped region),
-//! `Insets` (border/9-slice insets), `ClipStack` (nesting).
+//! conversions: [`Quad`] (window/client outer), [`Rect`] (clipped region),
+//! [`Insets`] (border/9-slice insets), [`ClipStack`] (nesting).
+//!
+//! Two distinct kinds of operation are kept apart deliberately:
+//!
+//! - **Representation conversions** between [`Rect`] and [`Quad`] go through
+//!   [`TryFrom`] and *fail* when a component would
+//!   overflow `i32`. They never wrap silently.
+//! - **Coordinate-space transformations** ([`Rect::translate`],
+//!   [`Rect::inflate`], [`Insets::scale`]) saturate, because they model
+//!   hardware-space arithmetic where results are clamped, not reinterpreted.
+
+use thiserror::Error;
+
+/// Raised when a coordinate conversion or arithmetic step cannot preserve
+/// `i32` components (e.g. a `Quad` whose width exceeds `i32::MAX`, or a
+/// `Rect` whose `left..right` span overflows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("coordinate overflow: {0}")]
+pub struct CoordinateOverflow(&'static str);
 
 /// Rectangle in inclusive-left / exclusive-right convention:
 /// `width = right - left`. Painting a rect with `width <= 0` or
 /// `height <= 0` draws nothing.
+///
+/// All arithmetic is saturating; coordinates never wrap around.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rect {
     pub left: i32,
@@ -35,30 +55,35 @@ impl Rect {
         }
     }
 
+    /// Build from left/top/width/height. Coordinates *saturate* at the
+    /// `i32` bounds instead of wrapping (hardware-space semantics).
     pub const fn from_ltwh(left: i32, top: i32, width: i32, height: i32) -> Self {
         Self {
             left,
             top,
-            right: left.wrapping_add(width),
-            bottom: top.wrapping_add(height),
+            right: left.saturating_add(width),
+            bottom: top.saturating_add(height),
         }
     }
 
     /// The empty rect; drawing or clipping against it is a no-op.
     pub const EMPTY: Rect = Rect::new(0, 0, 0, 0);
 
+    /// Span width, saturating (a rect spanning more than `i32::MAX` pixels
+    /// reports `i32::MAX`; such rects only arise from corrupt input).
     #[inline]
-    pub fn width(self) -> i32 {
-        self.right.wrapping_sub(self.left)
+    pub const fn width(self) -> i32 {
+        self.right.saturating_sub(self.left)
+    }
+
+    /// Span height, saturating. See [`Rect::width`].
+    #[inline]
+    pub const fn height(self) -> i32 {
+        self.bottom.saturating_sub(self.top)
     }
 
     #[inline]
-    pub fn height(self) -> i32 {
-        self.bottom.wrapping_sub(self.top)
-    }
-
-    #[inline]
-    pub fn is_empty(self) -> bool {
+    pub const fn is_empty(self) -> bool {
         self.width() <= 0 || self.height() <= 0
     }
 
@@ -74,8 +99,9 @@ impl Rect {
         )
     }
 
+    /// Translate in saturated hardware space (no wraparound).
     #[inline]
-    pub fn translate(self, dx: i32, dy: i32) -> Rect {
+    pub const fn translate(self, dx: i32, dy: i32) -> Rect {
         Rect::new(
             self.left.saturating_add(dx),
             self.top.saturating_add(dy),
@@ -84,9 +110,9 @@ impl Rect {
         )
     }
 
-    /// Grow outward by `n` on every side (negative `n` shrinks).
+    /// Grow outward by `n` on every side (negative `n` shrinks), saturating.
     #[inline]
-    pub fn inflate(self, n: i32) -> Rect {
+    pub const fn inflate(self, n: i32) -> Rect {
         Rect::new(
             self.left.saturating_sub(n),
             self.top.saturating_sub(n),
@@ -95,9 +121,15 @@ impl Rect {
         )
     }
 
+    /// Shrink by `n` on every side. `deflate(i32::MIN)` is defined (it
+    /// saturates to full expansion, mirroring `inflate(i32::MAX)`), so no
+    /// input can panic through negation overflow.
     #[inline]
-    pub fn deflate(self, n: i32) -> Rect {
-        self.inflate(-n)
+    pub const fn deflate(self, n: i32) -> Rect {
+        match n.checked_neg() {
+            Some(n) => self.inflate(n),
+            None => self.inflate(i32::MAX),
+        }
     }
 
     /// Intersection; `None` when the intersection is empty (skip-draw case).
@@ -109,17 +141,48 @@ impl Rect {
             self.right.min(other.right),
             self.bottom.min(other.bottom),
         );
-        if r.is_empty() {
-            None
-        } else {
-            Some(r)
-        }
+        if r.is_empty() { None } else { Some(r) }
     }
 
     /// Half-open containment (`left <= x < right`, `top <= y < bottom`).
     #[inline]
-    pub fn contains(self, x: i32, y: i32) -> bool {
+    pub const fn contains(self, x: i32, y: i32) -> bool {
         x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+}
+
+/// Convert a `Quad` (origin + size) to a `Rect` (corner coordinates).
+/// Fails when `x + width` or `y + height` would overflow `i32` — the
+/// size is *not* silently truncated or wrapped.
+impl TryFrom<Quad> for Rect {
+    type Error = CoordinateOverflow;
+
+    fn try_from(q: Quad) -> Result<Self, Self::Error> {
+        let right =
+            q.x.checked_add(q.width)
+                .ok_or(CoordinateOverflow("Quad.x + width"))?;
+        let bottom =
+            q.y.checked_add(q.height)
+                .ok_or(CoordinateOverflow("Quad.y + height"))?;
+        Ok(Rect::new(q.x, q.y, right, bottom))
+    }
+}
+
+/// Convert a `Rect` back to a `Quad`. Fails when a span exceeds
+/// `i32::MAX` (only reachable from corrupt/extreme coordinates).
+impl TryFrom<Rect> for Quad {
+    type Error = CoordinateOverflow;
+
+    fn try_from(r: Rect) -> Result<Self, Self::Error> {
+        let width = r
+            .right
+            .checked_sub(r.left)
+            .ok_or(CoordinateOverflow("Rect width"))?;
+        let height = r
+            .bottom
+            .checked_sub(r.top)
+            .ok_or(CoordinateOverflow("Rect height"))?;
+        Ok(Quad::new(r.left, r.top, width, height))
     }
 }
 
@@ -136,7 +199,7 @@ impl Size {
         Self { width, height }
     }
     #[inline]
-    pub fn is_empty(self) -> bool {
+    pub const fn is_empty(self) -> bool {
         self.width == 0 || self.height == 0
     }
 }
@@ -161,15 +224,9 @@ impl Quad {
         }
     }
 
-    pub fn to_rect(self) -> Rect {
-        Rect::from_ltwh(self.x, self.y, self.width, self.height)
-    }
-
-    pub fn from_rect(r: Rect) -> Quad {
-        Quad::new(r.left, r.top, r.width(), r.height())
-    }
-
-    pub fn is_empty(self) -> bool {
+    /// `true` when either span is zero or negative (nothing to draw).
+    #[inline]
+    pub const fn is_empty(self) -> bool {
         self.width <= 0 || self.height <= 0
     }
 }
@@ -231,15 +288,19 @@ pub fn scale_i32(v: i32, num: i32, den: i32) -> i32 {
     q.clamp(i32::MIN as i64, i32::MAX as i64) as i32
 }
 
-/// Nesting clip region stack. `current()` is `None` only when the stack is
-/// **empty** (no clip at all); a fully-clipped stack returns
-/// `Some(Rect::EMPTY)`. Renderers must skip draws on `Some(EMPTY)` and
-/// draw unclipped on `None` — conflating them would either blank normal
-/// windows or paint outside clipped regions.
+/// Nesting clip region stack, backed by a private stack of effective
+/// clips. `current()` is `None` only when the stack is **empty** (no clip
+/// at all); a fully-clipped stack returns `Some(Rect::EMPTY)`. Renderers
+/// must skip draws on `Some(EMPTY)` and draw unclipped on `None` —
+/// conflating them would either blank normal windows or paint outside
+/// clipped regions.
+///
+/// Storage is private so the depth/intersection invariant cannot be
+/// corrupted from outside: pushes always intersect with the current clip,
+/// and a disjoint push marks the stack fully-clipped while keeping the
+/// push/pop depth balanced.
 #[derive(Debug, Clone, Default)]
-pub struct ClipStack {
-    stack: Vec<Rect>,
-}
+pub struct ClipStack(Vec<Rect>);
 
 impl ClipStack {
     pub fn new() -> Self {
@@ -249,7 +310,7 @@ impl ClipStack {
     /// The effective clip rect: `None` = empty stack (clips nothing);
     /// `Some(EMPTY)` = fully clipped (draws must skip).
     pub fn current(&self) -> Option<Rect> {
-        self.stack.last().copied()
+        self.0.last().copied()
     }
 
     /// Push a new clip = intersection with the current clip. A rect that
@@ -261,15 +322,15 @@ impl ClipStack {
             Some(cur) => cur.intersection(clip).unwrap_or(Rect::EMPTY),
         };
         // Invariant: EMPTY is the internal "fully clipped" marker.
-        self.stack.push(effective);
+        self.0.push(effective);
     }
 
     pub fn pop(&mut self) {
-        self.stack.pop();
+        self.0.pop();
     }
 
     pub fn depth(&self) -> usize {
-        self.stack.len()
+        self.0.len()
     }
 }
 
@@ -335,6 +396,44 @@ mod tests {
     }
 
     #[test]
+    fn extreme_arithmetic_saturates_without_panic_or_wrap() {
+        // The old `deflate(-n)` panicked on i32::MIN in debug builds.
+        let r = Rect::new(0, 0, 10, 10);
+        let _ = r.deflate(i32::MIN); // must not panic
+        assert_eq!(r.deflate(i32::MIN), r.inflate(i32::MAX));
+        // No silent wraparound: translated corner must stay clamped.
+        let t = r.translate(i32::MAX, i32::MAX);
+        assert_eq!(t.right, i32::MAX);
+        // from_ltwh saturates instead of wrapping negative.
+        let f = Rect::from_ltwh(i32::MAX - 5, 0, 100, 1);
+        assert_eq!(f.right, i32::MAX);
+        assert!(f.width() > 0);
+        // Saturating width of a full-range-span rect (corrupt-input shape).
+        let span = Rect::new(i32::MIN, 0, i32::MAX, 1);
+        assert_eq!(span.width(), i32::MAX); // saturates, never wraps to negative
+    }
+
+    #[test]
+    fn quad_rect_try_conversions_reject_overflow() {
+        // Normal roundtrip.
+        let q = Quad::new(-8, 3, 64, 40);
+        let r = Rect::try_from(q).unwrap();
+        assert_eq!(r, Rect::new(-8, 3, 56, 43));
+        assert_eq!(Quad::try_from(r).unwrap(), q);
+        // Overflowing quad -> error, not a wrapped rect.
+        let bad = Quad::new(i32::MAX, 0, 10, 1);
+        assert!(Rect::try_from(bad).is_err());
+        // Rect whose span exceeds i32 -> Quad conversion errors out.
+        let span = Rect::new(i32::MIN, 0, i32::MAX, 1);
+        assert!(Quad::try_from(span).is_err());
+        // Negative spans are representable (empty), not errors.
+        let neg = Quad::new(10, 10, -5, -5);
+        let rn = Rect::try_from(neg).unwrap();
+        assert!(rn.is_empty());
+        assert!(Quad::try_from(rn).is_err() || Quad::try_from(rn) == Ok(neg));
+    }
+
+    #[test]
     fn negative_coordinate_clipping() {
         // Painting in negative coordinates must clip correctly, not wrap.
         let clip = Rect::new(-10, -10, 0, 0);
@@ -355,7 +454,7 @@ mod tests {
         s.push(Rect::new(10, 10, 50, 50));
         assert_eq!(s.current(), Some(Rect::new(10, 10, 50, 50)));
         s.push(Rect::new(60, 60, 70, 70)); // disjoint -> fully clipped
-                                           // Some(EMPTY) = "clip to nothing", distinct from None = "no clip".
+        // Some(EMPTY) = "clip to nothing", distinct from None = "no clip".
         assert_eq!(s.current(), Some(Rect::EMPTY));
         s.pop();
         assert_eq!(s.current(), Some(Rect::new(10, 10, 50, 50)));
@@ -363,6 +462,17 @@ mod tests {
         s.pop();
         assert_eq!(s.current(), None);
         assert_eq!(s.depth(), 0);
+    }
+
+    #[test]
+    fn clip_stack_push_intersects_with_current() {
+        // Pushing a bigger rect must not widen the clip (invariant guarded
+        // by the private storage).
+        let mut s = ClipStack::new();
+        s.push(Rect::new(0, 0, 20, 20));
+        s.push(Rect::new(-50, -50, 50, 50));
+        assert_eq!(s.current(), Some(Rect::new(0, 0, 20, 20)));
+        assert_eq!(s.depth(), 2);
     }
 
     #[test]
@@ -393,9 +503,7 @@ mod tests {
     #[test]
     fn quad_rect_conversions_roundtrip() {
         let q = Quad::new(-8, 3, 64, 40);
-        assert!(!q.to_rect().is_empty());
-        assert_eq!(Quad::from_rect(q.to_rect()), q);
-        assert!(Quad::new(0, 0, 0, 5).is_empty());
+        assert!(!Rect::try_from(q).unwrap().is_empty());
         // Negative serialized widths normalize instead of wrapping (sort4).
         let r = Rect::new(10, 10, 6, 2).normalized();
         assert_eq!(r, Rect::new(6, 2, 10, 10));

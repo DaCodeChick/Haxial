@@ -1,5 +1,16 @@
 # S3.1 — Foundation & resource compatibility: status and evidence
 
+> **Superseded in part (2026-11-29, S3.1.1).** The crate split (3 crates,
+> `haxial-font`), `ByteReader`, the core-side `BitmapImage` pixel model,
+> `fit_width`, edition 2021, and the `rust-version = "1.88"` API floor
+> were all corrected or removed in S3.1.1. Current facts: two crates
+> (`haxial-core`, `haxial-compat` — legacy `.fnt` decoding lives in
+> `haxial-compat::fnt`), edition 2024 / resolver 3 / `rust-version 1.100`,
+> single `thiserror`-derived error type, `Rgb8` (no alpha). See
+> `s3-1-1-correction-status.md` for the full change list and re-verification
+> results. Sections below describe the pre-correction state where not
+> otherwise marked.
+
 Status: **implemented and verified; owner decisions recorded (§4); S3.1
 closed with the S3.1 commit** (2026-11-29). Scope: `haxial-core`,
 `haxial-compat`, `haxial-font`
@@ -21,6 +32,11 @@ Rust parsers.
 Dependency graph: `core ← compat`, `core ← font` (no compat→font edge,
 no platform deps, acyclic). `compat→core` is justified by demonstrated
 use (ByteReader, Bitmap9 model, stride rules, slice_nine).
+
+*(S3.1.1 update: `haxial-font` was deleted — legacy `.fnt` parsing is a
+compat concern and moved to `haxial-compat::fnt`. The live graph is
+`haxial-core ← haxial-compat` only, still acyclic and justified by
+shared `Rgb8`/geometry/nine-slice representations.)*
 
 Workspace policy: edition 2021; `rust-version = 1.88` declared as the
 **API floor** (requires `slice::as_chunks` 1.88 / `usize::is_multiple_of`

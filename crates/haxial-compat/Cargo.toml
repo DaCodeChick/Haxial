@@ -3,12 +3,12 @@ name = "haxial-compat"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
 publish.workspace = true
-description = "Legacy compatibility file-format parsers: HAP v1/v2 container, C/D/E/F/G sections, %IKN, %MSI."
+description = "Legacy Haxial file-format parsers: HAP v1/v2 container, appearance parts, color table, widget images, icons, system icons, .fnt font blobs."
 
 [dependencies]
 haxial-core = { workspace = true }
+thiserror = { workspace = true }
 
 [lints]
 workspace = true

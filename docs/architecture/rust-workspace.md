@@ -3,7 +3,10 @@
 Status: planning record for the Rust reimplementation of the Haxial
 skinnable UI toolkit. All decisions here are **modern design choices or
 proposals — not reverse-engineering findings** and must not be cited as RE
-evidence. No crate scaffolding, Cargo manifests, or Rust code exist yet.
+evidence. Updated after S3.1.1 (2026-11-29): a Rust workspace now exists
+(`haxial-core`, `haxial-compat`; edition 2024, resolver 3,
+`rust-version = "1.100"`, sole external dep `thiserror`). See
+`s3-1-1-correction-status.md` for implemented-versus-planned deltas.
 Trait signatures are deliberately **not** finalized.
 
 ## Decision classification
@@ -24,7 +27,7 @@ Trait signatures are deliberately **not** finalized.
 |---|---|---|
 | `haxial-core` | Backend-independent contracts, traits, supporting types (incl. shared geometry, D7) | initial (S3.1) |
 | `haxial-compat` | Legacy format compatibility and conversion (`.hap` v1/v2, `.fnt`, built-in resource records) | initial (S3.1) |
-| `haxial-font` | Modern Haxial font model + built-in fonts (D11) | initial (S3.1) |
+| `haxial-font` | Modern Haxial font model + built-in fonts (D11). **Not scaffolded as of S3.1.1** — legacy `.fnt` *format decoding* is a `haxial-compat` concern (D4) and lives in `haxial-compat::fnt`; this crate remains reserved for the modern font model when a consumer exists | reserved (not yet created) |
 | `haxial-ui` | Public UI framework; widget model; modern appearance model + built-in appearances; runtime appearance management (D11, D15) | initial (S3.3) |
 
 ### Backend and input crates
@@ -74,8 +77,16 @@ haxial-ui
 └── haxial-gilrs (optional)
     └── haxial-core
 
-haxial-font   (standalone; no haxial-core dependency at present)
-haxial-compat (standalone; no haxial-core dependency at present)
+haxial-compat ──► haxial-core   (IMPLEMENTED, S3.1.1: shared Rgb8,
+                                 geometry/clip types, nine-slice split —
+                                 the D4 "evaluate when justified" clause is
+                                 satisfied by working consumers on both
+                                 sides; still acyclic)
+
+haxial-font (reserved; NOT scaffolded — legacy .fnt decoding is in
+haxial-compat::fnt)
+
+Implemented workspace = { haxial-core, haxial-compat }.
 ```
 
 All dependency relationships must remain **acyclic**.
@@ -201,6 +212,14 @@ the representation).
 The existing `haxial-compat` dependency constraint (D4) is **unchanged**:
 shared geometry does not automatically justify making compatibility
 parsing depend on `haxial-core`.
+
+> **Implementation note (S3.1.1, 2026-11-29).** The condition D4 defers to
+> has now occurred: the implemented `haxial-compat` consumes shared
+> representations from `haxial-core` (`Rgb8`, `Rect`/`ClipStack`,
+> `NineSliceSides` used by C-section headers and the 9-slice split), so
+> `haxial-compat` depends on `haxial-core`. This is that clause being
+> applied, not a change to D4; the constraint still forbids dependencies
+> without demonstrated requirement.
 
 ### D8 — Editor naming and preservation scope
 

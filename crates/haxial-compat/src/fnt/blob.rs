@@ -1,7 +1,7 @@
 //! `.fnt` v2 parsing: header, face blocks, glyph rows, glyph pixels.
 //!
-//! Layout (CONFIRMED on 15/15 samples — 11 corpus files + 4 embedded — via
-//! `tools/research/fnt_inspect.py` and the V1 code re-verification):
+//! Layout (CONFIRMED on 15/15 samples — 11 corpus files + 4 embedded —
+//! via `tools/research/fnt_inspect.py` and the V1 code re-verification):
 //!
 //! ```text
 //! +0x00  4   magic "%FNT"
@@ -25,15 +25,15 @@
 //! ```
 //!
 //! Row selection implements `inkBlitCore` exactly: direct index below
-//! 0x100, key binary search in `[0x100, D)`, missing/zero-advance rows fall
-//! back to the dedicated **row 26** missing-glyph slot (code point 0x0A is
-//! exempt from the fallback).
+//! 0x100, key binary search in `[0x100, D)`, missing/zero-advance rows
+//! fall back to the dedicated **row 26** missing-glyph slot (code point
+//! 0x0A is exempt from the fallback).
 
-use haxial_core::{BitmapImage, PixelFormat, StrideRule};
+use crate::Result;
+use crate::bitmap::{BitmapData, BitmapFormat, StrideRule};
 
-use crate::{Error, Result};
-
-/// Header offsets.
+/// Header length (also the face-slot offset — the slot begins right
+/// after the fixed header).
 pub const HEADER_LEN: usize = 0xB8;
 pub const FACE_SLOT_OFFSET: usize = 0xB8;
 pub const FACE_SLOT_LEN: usize = 84;
@@ -63,6 +63,8 @@ pub struct Face<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GlyphRow {
     pub key: u32,
+    /// Pixel-pool offset, **blob-absolute** (verified: `pixels = blob +
+    /// pool_off`, not pool-relative).
     pub pool_off: u32,
     pub width: u8,
     pub height: u8,
@@ -71,58 +73,64 @@ pub struct GlyphRow {
     pub advance: u8,
 }
 
-/// A glyph with its decoded pixel block.
+/// A glyph with its decoded pixel block (1bpp packed, no palette: a
+/// *mask*, see [`BitmapData::mask_at`]).
 #[derive(Debug, Clone)]
 pub struct Glyph<'a> {
     pub row: GlyphRow,
-    pub image: BitmapImage<'a>,
+    pub data: BitmapData<'a>,
 }
 
 impl<'a> FontFile<'a> {
-    /// Parse a complete font blob. `blob` must be exactly one font
-    /// (file-level: the whole file).
+    /// Parse a complete font blob. `blob` must be exactly one font (the
+    /// whole file / the whole embedded blob).
+    ///
+    /// # Errors
+    ///
+    /// Truncation, bad magic/version/face count, a declared-size
+    /// mismatch, or an out-of-range block/row table.
     pub fn parse(blob: &'a [u8]) -> Result<Self> {
         if blob.len() < HEADER_LEN + FACE_SLOT_LEN {
-            return Err(Error::Eof {
+            return Err(crate::Error::FontTruncated {
                 at: 0,
                 need: HEADER_LEN + FACE_SLOT_LEN,
                 have: blob.len(),
             });
         }
         if &blob[0..4] != b"%FNT" {
-            return Err(Error::BadMagic);
+            return Err(crate::Error::BadMagic {
+                field: "FNT",
+                found: blob[0..4].try_into().unwrap(),
+            });
         }
         let ver = u16::from_be_bytes([blob[4], blob[5]]);
         if ver != 2 {
-            return Err(Error::UnsupportedVersion(ver));
+            return Err(crate::Error::FontVersion(ver));
         }
         let face_count = blob[7];
         if face_count != 1 {
-            return Err(Error::UnsupportedFaceCount(face_count));
+            return Err(crate::Error::UnsupportedFaceCount(face_count));
         }
         let declared = u32::from_be_bytes(blob[8..12].try_into().unwrap()) as usize;
         if declared != blob.len() {
-            return Err(Error::SizeMismatch {
+            return Err(crate::Error::FontSizeMismatch {
                 declared,
                 actual: blob.len(),
             });
         }
-        // Face slot (single face supported; see Error::UnsupportedFaceCount).
+        // Face slot (single face slot supported; the *blocks* inside it
+        // are multi-size).
         let slot = FACE_SLOT_OFFSET;
-        if slot + FACE_SLOT_LEN > blob.len() {
-            return Err(Error::Eof {
-                at: slot,
-                need: FACE_SLOT_LEN,
-                have: blob.len() - slot,
-            });
-        }
         let block_count = blob[slot + 0x0B] as usize;
         let table = u32::from_be_bytes(blob[slot + 0x0C..slot + 0x10].try_into().unwrap()) as usize;
         if block_count == 0 {
-            return Err(Error::Shape("zero face blocks"));
+            return Err(crate::Error::FontShape("zero face blocks"));
         }
-        if table + block_count * 24 > blob.len() {
-            return Err(Error::Shape("face block table past end"));
+        if table
+            .checked_add(block_count * 24)
+            .is_none_or(|end| end > blob.len())
+        {
+            return Err(crate::Error::FontShape("face block table past end"));
         }
         let mut faces = Vec::with_capacity(block_count);
         for k in 0..block_count {
@@ -131,10 +139,15 @@ impl<'a> FontFile<'a> {
             let row_base =
                 u32::from_be_bytes(blob[b + 0x14..b + 0x18].try_into().unwrap()) as usize;
             if rows < DEFAULT_ROW + 1 {
-                return Err(Error::Shape("row table shorter than the default row"));
+                return Err(crate::Error::FontShape(
+                    "row table shorter than the default row",
+                ));
             }
-            if row_base + rows * 16 > blob.len() {
-                return Err(Error::Shape("row table past end"));
+            if row_base
+                .checked_add(rows * 16)
+                .is_none_or(|end| end > blob.len())
+            {
+                return Err(crate::Error::FontShape("row table past end"));
             }
             faces.push(Face {
                 ascent: blob[b],
@@ -214,8 +227,11 @@ impl<'a> Face<'a> {
     /// exactly:
     /// - `cp < 0x100`: direct index;
     /// - `cp >= 0x100`: exact-key binary search over `[0x100, rows)`;
-    /// - missing row, zero advance (except `cp == 0x0A`), or an invalid
-    ///   pixel block fall back to [`DEFAULT_ROW`].
+    /// - a missing row, or a zero-advance row (`cp == 0x0A` exempt),
+    ///   falls back to [`DEFAULT_ROW`]. A selected row whose *pixel
+    ///   block* is invalid still resolves here; [`Self::glyph`] then
+    ///   yields `None` (nothing drawn) — the legacy string-abort quirk
+    ///   is deliberately not reproduced.
     pub fn row_for_render(&self, cp: u32) -> Option<GlyphRow> {
         let sel = if cp < 0x100 {
             self.row_raw(cp as usize)
@@ -233,35 +249,50 @@ impl<'a> Face<'a> {
     /// Note on a legacy quirk: `inkBlitCore` guards the pixel block with
     /// `poolOff + w*h <= size` (uses `w*h`, not `rowBytes*h`) and *aborts
     /// the whole string* when the guard fails. We use the correct exact
-    /// bounds for decoding and treat an out-of-range block like the missing
-    /// glyph. Whether to reproduce the string-abort (and the too-small
-    /// guard window) is an S3.2 renderer decision; the difference is only
-    /// observable on corrupt fonts.
+    /// bounds for decoding and treat an out-of-range block like the
+    /// missing glyph. Whether to reproduce the string-abort (and the
+    /// too-small guard window) is an S3.2 renderer decision; the
+    /// difference is only observable on corrupt fonts.
     pub fn glyph(&self, cp: u32) -> Option<Glyph<'a>> {
         let row = self.row_for_render(cp)?;
+        Self::glyph_from_row(row, self.blob)
+    }
+
+    /// Decode the raw row at table `index` (0..rows), without the
+    /// missing-glyph fallback of [`Self::glyph`]. For full-table sweeps
+    /// (font debugging, renderer pre-baking).
+    pub fn glyph_at(&self, index: usize) -> Option<Glyph<'a>> {
+        let row = self.row_raw(index)?;
+        Self::glyph_from_row(row, self.blob)
+    }
+
+    /// Build a glyph from a row descriptor: empty rows (zero width or
+    /// height, no pool data) and out-of-range pixel blocks yield `None`.
+    fn glyph_from_row(row: GlyphRow, blob: &'a [u8]) -> Option<Glyph<'a>> {
         if row.width == 0 || row.height == 0 || row.pool_off == 0 {
             return None;
         }
         let start = row.pool_off as usize;
         let len = (row.width as usize).div_ceil(8) * row.height as usize;
-        let pixels = self.blob.get(start..start.checked_add(len)?)?;
-        let image = BitmapImage::new(
+        let pixels = blob.get(start..start.checked_add(len)?)?;
+        let data = BitmapData::new(
             row.width as u16,
             row.height as u16,
-            PixelFormat::Bpp1,
+            BitmapFormat::Bpp1,
             StrideRule::Packed,
             None,
             pixels,
         )
         .ok()?;
-        Some(Glyph { row, image })
+        Some(Glyph { row, data })
     }
 
     /// Exact-key binary search over rows `[0x100, rows)`, mirroring
     /// `fontGlyphSearch`. Unresolved compat detail: the legacy search's
     /// not-found convention (pure failure vs. insertion point) is not
-    /// pinned; all sampled tables are gap-free so both coincide. We return
-    /// only exact key matches; anything else triggers the row-26 fallback.
+    /// pinned; all sampled tables are gap-free so both coincide. We
+    /// return only exact key matches; anything else triggers the row-26
+    /// fallback.
     fn search_row(&self, cp: u32) -> Option<GlyphRow> {
         if self.rows <= 0x100 {
             return None;
@@ -294,10 +325,10 @@ impl<'a> Face<'a> {
 }
 
 /// Shared test fixture: build a synthetic 1-face font with `rows` rows,
-/// each a 3x3 advance-4 glyph (rows 0x0A excepted). Pool offsets are
-/// **blob-absolute** (matching the legacy `poolOff + w*h <= size` guard);
-/// a 1-byte pad keeps every real offset nonzero. Lives outside `mod tests`
-/// so the text module can reuse it.
+/// each a 3×3 advance-4 glyph (rows 0x0A excepted). Pool offsets are
+/// **blob-absolute** (matching the legacy `poolOff + w*h <= size`
+/// guard); a 1-byte pad keeps every real offset nonzero. Lives outside
+/// `mod tests` so the measure module can reuse it.
 #[cfg(test)]
 pub(crate) fn synth_font(rows: usize) -> Vec<u8> {
     let table = 0x10Cusize;
@@ -441,13 +472,13 @@ mod tests {
         // glyph decode: 3x3, MSB-first packed. Row 0 = 1110_0000 -> the
         // first THREE pixels are ink (bits 7..5), the rest transparent.
         let g = face.glyph('A' as u32).unwrap();
-        assert_eq!(g.image.width, 3);
-        assert_eq!(g.image.pixel(0, 0), haxial_core::Pixel::Ink);
-        assert_eq!(g.image.pixel(1, 0), haxial_core::Pixel::Ink);
-        assert_eq!(g.image.pixel(2, 0), haxial_core::Pixel::Ink);
-        assert_eq!(g.image.pixel(0, 1), haxial_core::Pixel::Ink);
-        assert_eq!(g.image.pixel(1, 1), haxial_core::Pixel::Transparent);
-        assert_eq!(g.image.pixel(2, 1), haxial_core::Pixel::Ink);
+        assert_eq!((g.data.width(), g.data.height()), (3, 3));
+        assert_eq!(g.data.mask_at(0, 0), Some(true));
+        assert_eq!(g.data.mask_at(1, 0), Some(true));
+        assert_eq!(g.data.mask_at(2, 0), Some(true));
+        assert_eq!(g.data.mask_at(0, 1), Some(true));
+        assert_eq!(g.data.mask_at(1, 1), Some(false));
+        assert_eq!(g.data.mask_at(2, 1), Some(true));
         // newline glyph: blank row -> no pixels -> None (draws nothing)
         assert!(face.glyph(0x0A).is_none());
         // missing code point falls back to the row-26 glyph (it is drawn,

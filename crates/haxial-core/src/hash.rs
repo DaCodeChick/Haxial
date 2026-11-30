@@ -41,11 +41,7 @@ pub fn fnv1a32_lower(s: &str) -> u32 {
 /// ASCII lowercase for a single byte: only `A-Z` folds; `>= 0x80` is kept.
 #[inline]
 pub fn ascii_lower_byte(b: u8) -> u8 {
-    if b.is_ascii_uppercase() {
-        b + 32
-    } else {
-        b
-    }
+    if b.is_ascii_uppercase() { b + 32 } else { b }
 }
 
 /// Normalize a resource path/prefix key:
