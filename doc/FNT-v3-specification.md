@@ -189,7 +189,7 @@ Grapheme segmentation, bidi, line breaking, shaping, alignment and font fallback
 
 Use checked multiplication, addition, ceiling division and host-index conversion. Validate counts against available bytes before allocation; variable FACE records have minimum 20 bytes each. Avoid quadratic overlap checks (sort ranges or use ordered indexing). UTF-8 validation and padding checks must be bounded by decoded payload sizes. Reject malformed input without panics or unchecked indexing. Distinguish unsupported version/codec, malformed data and configured resource-limit failures.
 
-Proposed configurable implementation limits, not wire maxima: 1 MiB per string, 4096 faces, 65536 strikes, 4 million glyph records, 4 million mapping records, 4 million kerning records, 16384 pixels per bitmap axis, plus HCF decoded/file budgets. Limits apply before expensive work; aggregate allocation budgets are needed in addition to per-table limits. No dependency crates are selected here.
+Proposed configurable implementation limits, not wire maxima: 1 MiB per string, 4096 faces, 65536 strikes, 4 million glyph records, 4 million mapping records, 4 million kerning records, 16384 pixels per bitmap axis, plus HCF decoded/file budgets. Limits apply before expensive work; aggregate allocation budgets are needed in addition to per-table limits. No dependency crates are selected here. Diagnostic identifiers follow the approved `FNT` namespace convention (`authoring-architecture-v1.md` §11.1, S3.1E D33).
 
 ## 12. Deterministic serialization and editing
 

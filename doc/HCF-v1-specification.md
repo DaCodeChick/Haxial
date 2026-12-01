@@ -161,7 +161,7 @@ Proposed configurable implementation defaults (not wire-format limits):
 | Aggregate declared decoded lengths | 1 GiB |
 | Zstandard decoder window | 64 MiB |
 
-Apply aggregate limits with checked arithmetic, including opaque sections. Resource schemas impose additional limits on record counts, dimensions, recursion and reference graphs. No universal compression-ratio limit is needed if absolute output and window limits are enforced. Streaming implementations may choose different explicit limits.
+Apply aggregate limits with checked arithmetic, including opaque sections. Resource schemas impose additional limits on record counts, dimensions, recursion and reference graphs. No universal compression-ratio limit is needed if absolute output and window limits are enforced. Streaming implementations may choose different explicit limits. Diagnostic identifiers follow the approved `HCF` namespace convention (`authoring-architecture-v1.md` §11.1, S3.1E D33).
 
 ## 11. Deterministic serialization
 

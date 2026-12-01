@@ -6,8 +6,12 @@ proposals — not reverse-engineering findings** and must not be cited as RE
 evidence. Updated after S3.1.1 (2026-11-29): a Rust workspace now exists
 (`haxial-core`, `haxial-compat`; edition 2024, resolver 3,
 `rust-version = "1.100"`, sole external dep `thiserror`). Updated after the
-S3.1E authoring consolidation (2026-11-30): owner decisions D17–D32 recorded;
-definitive authoring architecture in `doc/authoring-architecture-v1.md`. See
+S3.1E authoring consolidation (2026-11-30): owner decisions D17–D32 recorded.
+Updated after the **S3.1E final ratification (2026-11-30)**: decisions
+D17–D35; all recommended details [R] ratified to [A]; diagnostic
+conventions (D33), architectural dependency auditing (D34), and layered
+external-change detection (D35) approved. **S3.1E is CLOSED.** Definitive
+authoring architecture in `doc/authoring-architecture-v1.md`. See
 `s3-1-1-correction-status.md` for implemented-versus-planned deltas.
 Trait signatures are deliberately **not** finalized.
 
@@ -15,7 +19,7 @@ Trait signatures are deliberately **not** finalized.
 
 | Class | Meaning |
 |---|---|
-| **Owner-approved** | Approved architectural direction (D1–D11, D17–D32). |
+| **Owner-approved** | Approved architectural direction (D1–D11, D17–D35). |
 | **Researcher proposal** | Drafted from S2 research, pending owner approval (D12–D16). |
 | **Initial scope** | Crates for the S3.1–S3.5 implementation milestones. |
 | **Planned / future** | Recorded; implementation order subject to owner approval. |
@@ -68,13 +72,16 @@ Trait signatures are deliberately **not** finalized.
 | `haxial-fontedit` | Modern FontEdit (historical Haxial naming) | later |
 | `haxial-uiedit` | **New** UI designer for the modern framework (not a recovered historical app); executable `haxial-uiedit` | later |
 
-S3.1E (D17–D32): the shared authoring infrastructure is feature-gated
-modules inside `haxial-core` (`history`, `edit`, `animation`, foundational
-`PropValue`) and `haxial-ui` (`edit`, `animation`, `clipboard`); no
-standalone editing/history/animation/clipboard crates. The S3.1E proposal's
-standalone `haxial-editkit` / `haxial-editkit-ui` crate recommendation is
-superseded and not adopted. Authoritative architecture:
-`doc/authoring-architecture-v1.md`.
+S3.1E (D17–D35): the shared authoring infrastructure is feature-gated
+modules inside `haxial-core` (`history`, `edit`, `animation`, `image`;
+foundational `PropValue` and structured diagnostics) and `haxial-ui`
+(`edit`, `animation`, `clipboard`); no standalone editing/history/
+animation/clipboard crates. Ratified gates: core `history`/`edit`/
+`animation` off by default, `image` ungated; ui `clipboard`/`animation` on
+by default, `edit` off (ui `edit` does **not** imply `clipboard` or
+`animation`). The S3.1E proposal's standalone `haxial-editkit` /
+`haxial-editkit-ui` crate recommendation is superseded and not adopted.
+Authoritative architecture: `doc/authoring-architecture-v1.md`.
 
 Inclusion in this map is **not** a requirement to scaffold every crate
 immediately; no empty placeholder crates for deferred functionality.
@@ -430,16 +437,27 @@ between local development fixtures and publicly distributable assets. Do
 **not** add original binary assets to public repository history without
 established authorization.
 
-## Decisions — S3.1E authoring consolidation (owner-approved)
+## Decisions — S3.1E authoring consolidation and final ratification (owner-approved)
 
 Recorded 2026-11-30 from the owner's collaborative review of the S3.1E
-proposal decisions E1–E19 and conflicts C1–C12. The definitive, normative
+proposal decisions E1–E19 and conflicts C1–C12, and completed by the
+owner's **final ratification (2026-11-30)**. The definitive, normative
 consolidation is **`doc/authoring-architecture-v1.md`**; the entries below
-are the workspace-level decisions in established format. The historical
-proposal `corpus/Haxial-S3.1E-Authoring-Tools-Architecture-Proposal.md` is
-superseded where it conflicts (standalone edit crates, RGBA8 normalization,
-fixed 64 MiB budget, `vuu` subcommand, `haxial-huic` executable name,
-path-fallback identity, immutable version-graph mandate).
+are the workspace-level decisions in established format. The final
+ratification (a) ratified every recommended detail [R] to [A], (b) approved
+diagnostic conventions (D33), architectural dependency auditing (D34), and
+layered external-change detection (D35), and (c) confirmed the document
+reconciliations (multiple independent UiContexts per process; RGB8/RGBA8 =
+RGB24/RGBA32 storage terminology with wire tags unchanged; `haxial-resource`
+in the planned crate map; %VUU/%MNU UI-resource conversion deferred
+indefinitely; base preview capabilities independent of authoring features
+with visual preview tooling under `haxial-ui/edit`; portable structured
+clipboard codec in `haxial_ui::clipboard` with native clipboard interaction
+delegated to platform integrations). The historical proposal
+`corpus/Haxial-S3.1E-Authoring-Tools-Architecture-Proposal.md` is superseded
+where it conflicts (standalone edit crates, RGBA8 normalization, fixed 64 MiB
+budget, `vuu` subcommand, `haxial-huic` executable name, path-fallback
+identity, immutable version-graph mandate). **S3.1E is CLOSED.**
 
 ### D17 — Authoring infrastructure placement and feature gates (E1, E5)
 
@@ -453,7 +471,12 @@ recommendation is superseded and not adopted).
 - `haxial_core::history`: transaction history, undo/redo storage, budgets,
   saved-state tracking.
 - `haxial_core::edit`: command/transaction machinery, selection and identity
-  mechanics, property mechanics, save/file machinery, extension traits.
+  mechanics, property mechanics, save/file machinery, document-change
+  contracts and session reconciliation, extension traits.
+- `haxial_core::image`: general-purpose bitmap representations and
+  manipulation and the foundational extensible image codec contracts
+  (independent of history/editing features; available without additional
+  features — ratified 2026-11-30, D23).
 - `haxial_ui::edit`: framework editing infrastructure (runtime layout/HUD
   editing per modern architecture §6.2, timeline controls, inspector
   support, preview host tooling, transactional paste glue).
@@ -461,13 +484,19 @@ recommendation is superseded and not adopted).
   registered value types) belongs in `haxial-core`; strongly typed domain
   models remain primary — registered value types extend `PropValue`, they
   do not replace domain models with generic property maps.
-- Feature gates: `history`, `edit` (implies `history`), `animation` in
-  `haxial-core`; `edit`, `animation`, `clipboard` in `haxial-ui` (ui `edit`
-  implies core `edit`). Gate names illustrative; policy normative:
-  **editing features are disabled by default**; `animation` is **enabled by
-  default in `haxial-ui`**; `clipboard` is **independent of editing
-  features**. (Gate-name and default-of-clipboard details are recommended
-  for ratification — `doc/authoring-architecture-v1.md` §2.2, §24.)
+- Feature gates (**ratified 2026-11-30**): `haxial-core` — `history` (off),
+  `edit` (off; enables `history`), `animation` (off), `image` (available
+  without additional features, not feature-gated). `haxial-ui` —
+  `clipboard` (**on**), `animation` (**on**; enables
+  `haxial-core/animation`), `edit` (off; enables `haxial-core/edit`, which
+  in turn enables `haxial-core/history`). **`haxial-ui/edit` does not
+  implicitly enable `clipboard` or `animation`.** Authoring controls
+  requiring multiple capabilities are conditionally available when the
+  corresponding features are enabled. Feature combinations remain additive
+  and compatible with Cargo feature unification. **Disabled capabilities
+  must not cause silent loss of serialized document content**
+  (parsing/serialization are gate-independent). See
+  `doc/authoring-architecture-v1.md` §2.2.
 
 ### D18 — Official editor and tool executables (E2)
 
@@ -539,16 +568,17 @@ session share document state, dirty state, and history).
 
 General clipboard contracts belong in **`haxial_ui::clipboard`**,
 independent of editing features (the direction is `edit` → `clipboard`,
-never the reverse). **Native clipboard behavior is delegated to platform
-backends** (Win32 first per D6; AppKit only if that backend exists — it is
-potential, not an authorized milestone). Support **multiple simultaneous
-representations** per clipboard entry, **structured HCF payloads**
-(versioned, following HCF contract conventions; container framing is an
-open encoding detail), **interoperable formats**, **reference remapping**
-for cross-document paste, and **transactional paste operations** (paste as
-one transaction with rollback; the glue lives in `haxial_ui::edit`).
-Compatibility is **additive and versioned** (C8): sections are never
-reinterpreted.
+never the reverse). The **portable structured HCF payload codec belongs in
+`haxial_ui::clipboard`** (ratified 2026-11-30); **native clipboard
+interaction is delegated to platform integrations** (Win32 first per D6;
+AppKit only if that backend exists — it is potential, not an authorized
+milestone). Support **multiple simultaneous representations** per clipboard
+entry, **structured HCF payloads** (versioned, following HCF contract
+conventions; container framing is an open encoding detail),
+**interoperable formats**, **reference remapping** for cross-document paste,
+and **transactional paste operations** (paste as one transaction with
+rollback; the glue lives in `haxial_ui::edit`). Compatibility is
+**additive and versioned** (C8): sections are never reinterpreted.
 
 ### D23 — Authoritative native bitmap representations and codecs (E8, E18)
 
@@ -562,17 +592,23 @@ to RGBA8 (the S3.1E proposal's RGBA8 working buffer is superseded). Support
 format conversion**, and **explicit lossy operations** (always
 user-initiated and labeled).
 
-Image codec contracts are extensible and **usable without visual editing or
-transaction history**. **PNG is the primary interchange format.** BMP,
-JPEG, static WebP, static GIF, and TGA are considered; **TGA import/export
-and DDS import/export are explicitly considered for game-development use**;
-selection and any dependencies require separate owner approval. **GPU-
-native compressed texture preservation is evaluated separately**; do not
-force DDS into the editable bitmap model and do not authorize new resource
+**`haxial_core::image` owns general-purpose bitmap representations and
+manipulation** (palette operations, scaling, resampling, compositing,
+format conversion, quantization) **and the foundational extensible image
+codec contracts** (ratified 2026-11-30). The `image` module is
+**independent of history and editing features** and **available without
+additional features**. **Actual external codec implementations remain
+optional and independently selectable** (not baked into `haxial-core`).
+**Transaction-aware editing** (undo/redo integration of bitmap operations)
+belongs in `haxial_core::edit`; **visual bitmap authoring controls** belong
+in `haxial_ui::edit`. **PNG is the primary interchange format.** BMP, JPEG,
+static WebP, static GIF, and TGA are considered; **TGA import/export and
+DDS import/export are explicitly considered for game-development use**;
+selection and any dependencies require separate owner approval. **DDS-
+specific compressed texture representations remain deferred**; do not force
+DDS into the editable bitmap model and do not authorize new resource
 representations prematurely. **No codec dependencies are approved** by this
-decision. (Shared bitmap operations placement in `haxial_core::image` is a
-recommended detail for ratification — `doc/authoring-architecture-v1.md`
-§8.2, §24.)
+decision. See `doc/authoring-architecture-v1.md` §8.2–§8.3.
 
 ### D24 — Animation layering (E9)
 
@@ -606,9 +642,14 @@ mutable runtime state strictly per-context); apply **incremental updates**
 **design and interaction modes**, **mock handlers** (previews never reach
 host application handlers), **configurable preview environments** (locale,
 variant, reduced motion, available size, DPI/size, scale), and
-**backend-independent offscreen rendering**. (Gate placement for preview
-tooling — recommended under `haxial-ui/edit` — is a recommended detail for
-ratification: `doc/authoring-architecture-v1.md` §10.2, §24.)
+**backend-independent offscreen rendering**. **Gate placement (ratified
+2026-11-30): base preview capabilities are independent of authoring
+features** (multiple independent thread-affine contexts, immutable-resource
+sharing, incremental updates, and offscreen rendering are ungated
+framework-base capabilities); **visual preview tooling** (preview host API
+as an authoring surface, design/interaction modes, mock-handler registry,
+environment configuration) belongs under the `haxial-ui/edit` gate. See
+`doc/authoring-architecture-v1.md` §10.2.
 
 ### D26 — Validation and save policy (E11)
 
@@ -633,13 +674,20 @@ required HCF sections (HCF rules).
 
 **Atomic saving** (temp file, fsync, rename); **separate recovery
 snapshots** (distinct artifact class from user backups); **configurable
-autosave and backup policies**; **external-change detection** (saved-state
-fingerprint; prompt before overwrite); a **portable file-watching
-fallback** (v1: mtime polling, std-only; native watch backends later);
-**host-controlled storage**. **Recovery-only autosave is the recommended
-official-editor default**: periodic recovery snapshots; the document file
-changes only on explicit user save. The same file machinery serves HUL
-profile autosave/atomic replacement (HUL §7).
+autosave and backup policies**; **external-change detection (layered,
+ratified 2026-11-30)**: native filesystem notifications where available
+(supplied by platform integrations) → portable metadata-polling fallback
+(std-only; no mandatory background thread or asynchronous runtime) →
+timestamp/size/file-identity comparison where supported → content
+verification when metadata is ambiguous. Notifications indicate *possible*
+changes, not authoritative contents. **Suppress redundant reload prompts
+from the editor's own atomic saves.** Document-change contracts and session
+reconciliation belong in `haxial_core::edit` (D35). **Host-controlled
+storage** and monitoring policy/polling frequency. **Recovery-only
+autosave is the recommended official-editor default**: periodic recovery
+snapshots; the document file changes only on explicit user save. The same
+file machinery serves HUL profile autosave/atomic replacement (HUL §7).
+**Automatic merging remains deferred.**
 
 ### D28 — Editor workspaces (E13) — PROVISIONAL
 
@@ -713,6 +761,73 @@ integration, HUI §18). **Win32 remains the behavioral reference** (D6);
 milestone** (D10 stands). **Exact backend sequencing is deferred to the
 roadmap revision** (C11). **Never equate cross-compilation with native
 runtime verification** (modern architecture §13; roadmap standing rule).
+
+### D33 — Diagnostic conventions
+
+(Owner-approved, S3.1E final ratification, 2026-11-30.)
+
+**Foundational structured diagnostic contracts belong in `haxial-core`,
+independently of feature gates** (available to every crate, gated or not).
+Structured diagnostics **complement** strongly typed Rust `Error` types and
+`Result` contracts; they do not replace them (a fallible operation still
+returns a typed `Result`/`Error`; the diagnostic is the structured,
+namespace-tagged record carried alongside or derived from it).
+
+- **Approved diagnostic namespaces**: `CORE`, `HCF`, `HAP`, `FNT`, `HUI`,
+  `HUL`, `UI`, `EDIT`, `IMG`, `ANIM`, `COMPAT`, `MIGRATE`, `HUIC`. Backend
+  and third-party namespaces are **extensible** (additional namespaces may
+  be registered without conflict).
+- Diagnostic identifiers must be **stable and machine-readable**;
+  human-readable messages may evolve or be localized without changing the
+  identifier.
+- Diagnostics support **severity, source location(s), related diagnostics,
+  and optional corrective guidance** (fix hints).
+- **Exact identifiers and public type signatures remain deferred** (not
+  frozen).
+
+See `doc/authoring-architecture-v1.md` §11.1.
+
+### D34 — Architectural dependency auditing
+
+(Owner-approved, S3.1E final ratification, 2026-11-30.)
+
+Approve **general architectural dependency enforcement** using: Cargo
+metadata; manifest inspection; feature-matrix checks; target-specific
+checks; and independent package builds. **Enforce all approved crate and
+module boundaries, not merely legacy compatibility isolation** (D31 is the
+compat-specific instance). **Report offending dependency chains and the
+responsible features or targets** where applicable — not merely a yes/no.
+Use **consistent verification rules locally and in CI**. **Distinguish
+crate-level dependency auditing (Cargo metadata) from module-level
+architectural enforcement** — Cargo metadata alone cannot verify internal
+Rust module dependencies (which module uses which, feature-implication
+correctness, module placement); module-level enforcement additionally relies
+on manifest inspection, feature analysis, and (where practical) source-level
+checks. **Exact audit implementation remains deferred** (tooling is an
+implementation detail). **No additional dependencies are approved** by this
+decision.
+
+See `doc/authoring-architecture-v1.md` §17.
+
+### D35 — External file-change detection
+
+(Owner-approved, S3.1E final ratification, 2026-11-30.)
+
+Approve **layered external-change detection**: (1) **native filesystem
+notifications where available**, supplied by platform integrations; (2) a
+**portable metadata-polling fallback** (requires no platform backend, no
+mandatory background thread, and no asynchronous runtime); (3) **timestamp,
+size, and file-identity comparison where supported**; (4) **content
+verification when metadata is ambiguous**. **Notifications indicate possible
+changes, not authoritative file contents** — the editor verifies before
+acting. **Document-change contracts and session reconciliation belong in
+`haxial_core::edit`** (the approved clean/dirty conflict handling, deletion
+and rename handling, referenced-resource invalidation, and recovery policies
+of D27 are preserved). **Suppress redundant reloads resulting from the
+editor's own atomic saves.** **Applications control monitoring policy and
+polling frequency.** **Automatic merging remains deferred.**
+
+See `doc/authoring-architecture-v1.md` §12.
 
 ## Decisions — researcher proposals (pending owner approval)
 

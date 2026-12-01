@@ -1,7 +1,7 @@
 # Modern Haxial UI Architecture Specification
 
 **Status:** Approved architectural direction; implementation interfaces pending validation  
-**Revisions:** Reconciled with the S3.1E authoring architecture consolidation (2026-11-30): multiple-context clarification (§4), shared editing module pointers (§6.2, §9, §10, §11), preview verification row (§13), deferred-decisions update (§14). Authoritative authoring architecture: `authoring-architecture-v1.md`; workspace decisions D17–D32.  
+**Revisions:** Reconciled with the S3.1E authoring architecture consolidation (2026-11-30): multiple-context clarification (§4), shared editing module pointers (§6.2, §9, §10, §11), preview verification row (§13), deferred-decisions update (§14). Reconciled with the S3.1E final ratification (2026-11-30): base preview independent of authoring features with visual tooling under `haxial_ui::edit` (§4, §13), foundational diagnostic contracts in `haxial-core` (§4). Authoritative authoring architecture: `authoring-architecture-v1.md`; workspace decisions D17–D35.  
 **Scope:** Retained-mode UI framework, standard widgets, extension contracts, host integration and editor-facing capabilities.
 
 ## 1. Normative scope
@@ -50,7 +50,7 @@ Duplicate type registrations MUST be rejected. Runtime handles must not be seria
 
 ## 4. Ownership and lifecycle
 
-A `UiContext` owns an arena of widget instances. A process may host multiple `UiContext`s (owner-approved, S3.1E; `authoring-architecture-v1.md` §10.1, D25); each context is thread-affine and the host schedules ticks. Parent and child links use handles rather than pervasive `Rc<RefCell<T>>`. A widget has at most one parent, ordered children and no cyclic ancestry. Multiple root trees are supported. Destroying a widget destroys its descendants; detachment is distinct from destruction. Reparenting preserves identity and internal state.
+A `UiContext` owns an arena of widget instances. A process may host multiple `UiContext`s (owner-approved, S3.1E; `authoring-architecture-v1.md` §10.1, D25); each context is thread-affine and the host schedules ticks. **Base preview capabilities are independent of authoring features** (multiple independent thread-affine contexts, immutable-resource sharing, incremental updates, offscreen rendering are ungated framework-base capabilities); **visual preview tooling** belongs under `haxial_ui::edit` (S3.1E final ratification, `authoring-architecture-v1.md` §10.2, D25). **Foundational structured diagnostic contracts belong in `haxial-core`, independently of feature gates** (S3.1E, D33). Parent and child links use handles rather than pervasive `Rc<RefCell<T>>`. A widget has at most one parent, ordered children and no cyclic ancestry. Multiple root trees are supported. Destroying a widget destroys its descendants; detachment is distinct from destruction. Reparenting preserves identity and internal state.
 
 Common structural data includes identity, hierarchy, layout constraints and computed geometry, state, appearance selection and overrides, invalidation flags and widget-specific behavior/data. The exact storage representation is not prescribed.
 
@@ -231,7 +231,7 @@ The following acceptance scenarios translate the architectural requirements into
 | Docking | Split/tab/float/auto-hide; cross-window reparent; persistent layout restoration |
 | Layout | All manager families; wrapped text; visibility states; incremental invalidation |
 | HUD editing | Unlock/move/resize/relock; permissions; undo; profile restore independent of theme |
-| Preview | Multiple contexts per process; isolated thread-affine preview contexts; shared immutable resources; incremental updates; design/interaction modes; offscreen rendering |
+| Preview | Multiple contexts per process; base preview independent of authoring features (visual tooling under `haxial-ui/edit`); isolated thread-affine preview contexts; shared immutable resources; incremental updates; design/interaction modes; offscreen rendering |
 | Input | Capture/target/bubble; cancellation; pointer capture; keyboard/gamepad; host consumption |
 | Widgets | Tri-state checkbox; classic paired arrows; all visibility/placement policies |
 | Data | Large virtualized model; shared views; custom delegates |
