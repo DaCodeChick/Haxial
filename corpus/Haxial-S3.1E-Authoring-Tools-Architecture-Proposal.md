@@ -1,5 +1,17 @@
 # S3.1E — Authoring Tools Architecture (proposal)
 
+> **SUPERSEDED (2026-11-30).** This proposal is superseded by
+> `doc/authoring-architecture-v1.md` following the owner's collaborative
+> review of decisions E1–E19 and conflicts C1–C12 (S3.1E consolidation;
+> workspace decisions D17–D32 in
+> `corpus/docs/architecture/rust-workspace.md`). It is preserved as a
+> historical record; where it conflicts with the consolidated
+> specification, the consolidated specification governs. In particular the
+> standalone `haxial-editkit` / `haxial-editkit-ui` crates, the immutable
+> version-graph mandate, the RGBA8-normalized pixel document, the fixed
+> 64 MiB budget, the `vuu` migration subcommand, the `haxial-huic`
+> executable name, and positional-path identity fallbacks are superseded.
+
 **Archived export of the S3.1E design-phase response, 2026-11-30.**
 **Repository state at time of writing:** HEAD `3302f4f` on `main`.
 **Working tree at time of writing:** three uncommitted manifest changes from the

@@ -1,6 +1,7 @@
 # Modern Haxial UI Architecture Specification
 
 **Status:** Approved architectural direction; implementation interfaces pending validation  
+**Revisions:** Reconciled with the S3.1E authoring architecture consolidation (2026-11-30): multiple-context clarification (§4), shared editing module pointers (§6.2, §9, §10, §11), preview verification row (§13), deferred-decisions update (§14). Authoritative authoring architecture: `authoring-architecture-v1.md`; workspace decisions D17–D32.  
 **Scope:** Retained-mode UI framework, standard widgets, extension contracts, host integration and editor-facing capabilities.
 
 ## 1. Normative scope
@@ -17,17 +18,19 @@ Rust 1.100 or later, edition 2024 and workspace resolver 3 are the project basel
 
 | Component | Responsibility |
 |---|---|
-| `haxial-core` | Shared backend-neutral primitives and contracts |
+| `haxial-core` | Shared backend-neutral primitives and contracts (incl. feature-gated `history`/`edit`/`animation` modules and the foundational `PropValue` contract — `authoring-architecture-v1.md` §2, D17) |
 | `haxial-resource` | HCF container mechanics, not widget semantics |
 | `haxial-font` | Font definitions, loading, glyphs, metrics and fallback |
 | `haxial-compat` | Legacy formats and translation, not modern runtime identity |
-| `haxial-ui` | Widget ownership, layout, interaction, styling, accessibility semantics |
+| `haxial-ui` | Widget ownership, layout, interaction, styling, accessibility semantics (incl. feature-gated `edit`/`animation`/`clipboard` modules — `authoring-architecture-v1.md` §2, D17/D22/D24/D25) |
 | `haxial-win32` | Native Windows integration and rendering |
 | `haxial-wgpu` | GPU rendering and cross-platform host integration |
 | `haxial-bevy` | Integration with existing Bevy rendering, windows, input and scheduling |
 | `haxial-uiedit` | Visual UI design |
 | `haxial-appearanceedit` | Appearance resource editing and previews |
 | `haxial-fontedit` | Bitmap font editing |
+
+Approved official executables (S3.1E, D18): the three editor applications above, plus the headless tools `haxial-migrate` (one-way HAP/FNT legacy migration; %VUU/%MNU migration deferred indefinitely) and `huic` (HUI compiler CLI: compile, decompile, validate, inspect, dependency enumeration) — `authoring-architecture-v1.md` §16.
 
 The UI core MUST NOT require a native window, GPU device or platform event loop. Backend-specific types must not leak into portable widget contracts. Bevy integration must reuse the host's existing device, queue, windows and lifecycle rather than establish a competing runtime. Headless contexts must support layout and semantic testing.
 
@@ -47,7 +50,7 @@ Duplicate type registrations MUST be rejected. Runtime handles must not be seria
 
 ## 4. Ownership and lifecycle
 
-A `UiContext` owns an arena of widget instances. Parent and child links use handles rather than pervasive `Rc<RefCell<T>>`. A widget has at most one parent, ordered children and no cyclic ancestry. Multiple root trees are supported. Destroying a widget destroys its descendants; detachment is distinct from destruction. Reparenting preserves identity and internal state.
+A `UiContext` owns an arena of widget instances. A process may host multiple `UiContext`s (owner-approved, S3.1E; `authoring-architecture-v1.md` §10.1, D25); each context is thread-affine and the host schedules ticks. Parent and child links use handles rather than pervasive `Rc<RefCell<T>>`. A widget has at most one parent, ordered children and no cyclic ancestry. Multiple root trees are supported. Destroying a widget destroys its descendants; detachment is distinct from destruction. Reparenting preserves identity and internal state.
 
 Common structural data includes identity, hierarchy, layout constraints and computed geometry, state, appearance selection and overrides, invalidation flags and widget-specific behavior/data. The exact storage representation is not prescribed.
 
@@ -95,7 +98,7 @@ Widgets support minimum/preferred/maximum dimensions, fixed and content-derived 
 
 Applications may enable unlock/move/relock editing, with no ongoing editing-related processing required when unused. Eligible widgets or groups can move, resize, scale, change anchors, visibility and stacking; support grid/widget/edge snapping, individual locks, undo/redo and individual or global reset. Developers independently control permissions and can expose a composite as one editable unit.
 
-Editing respects the layout manager: absolute coordinates, anchor offsets, sequential reordering, grid cells/spans, split ratios, docking or overlay stacking. Custom managers expose editing behavior. Normal interaction resumes when locked. Named profiles persist by stable names and remain independent of appearance. Shared editing infrastructure serves game HUDs, desktop workspaces and the visual editors; applications choose editing UI and exposed capabilities.
+Editing respects the layout manager: absolute coordinates, anchor offsets, sequential reordering, grid cells/spans, split ratios, docking or overlay stacking. Custom managers expose editing behavior. Normal interaction resumes when locked. Named profiles persist by stable names and remain independent of appearance. Shared editing infrastructure serves game HUDs, desktop workspaces and the visual editors; applications choose editing UI and exposed capabilities. The shared editing infrastructure is provided by the feature-gated modules `haxial-core::history`, `haxial-core::edit` and `haxial-ui::edit` (`authoring-architecture-v1.md` §2, §4; D17, D20); editing features are disabled by default and transactional editing supports coalescing, cancellation, rollback and saved-state checkpoints with flexible history representations.
 
 ## 7. Input, events and actions
 
@@ -190,7 +193,7 @@ Increasing override precedence: built-in defaults; registered widget defaults; i
 
 Portable rendering supports rectangles, rounded rectangles, lines/polylines, circles/ellipses, arcs, paths, gradients, images, text, clipping, transforms and opacity. Optional specialized backend extensions must not be required for ordinary custom controls. Exact command representation and capability/fallback contracts are deferred.
 
-Optional time-based transitions support hover fades, progress changes, expansion, popups, docking previews, indeterminate indicators and smooth scrolling. Theme durations/easing and global disabling/reduced motion are supported. Instantaneous classic appearance remains valid. Exact easing schema and scheduling are deferred; coordinate any format additions with HAP specification.
+Optional time-based transitions support hover fades, progress changes, expansion, popups, docking previews, indeterminate indicators and smooth scrolling. Theme durations/easing and global disabling/reduced motion are supported. Instantaneous classic appearance remains valid. Exact easing schema and scheduling are deferred; coordinate any format additions with HAP specification. Animation layering — `haxial-core::animation` algebra, `haxial-ui::animation` playback (single engine), `haxial-ui::edit` timeline controls, feature-gated and enabled by default in `haxial-ui` — is consolidated in `authoring-architecture-v1.md` §9 (S3.1E, D24).
 
 ## 10. Extension architecture
 
@@ -198,7 +201,7 @@ Custom widgets can define typed properties, persistent state, measurement, layou
 
 Registry entries expose construction and supported schemas/capabilities. Registered names are namespaced when appropriate. Default appearance resources are supplied by the extension. Specialized collections (audio, game, chart, editor, media) may be separate crates; names and workspace membership are not authorized by this document. A basic dial is standard; specialized audio waveform/spectrum controls are extensions.
 
-Compile-time Rust crate registration is supported. Future dynamically loaded plugins use a versioned C ABI rather than unstable Rust trait-object ABI. ABI version negotiation, allocation ownership, callback lifetime, unloading and failure isolation require separate design before implementation. Do not treat arbitrary native plugins as sandboxed.
+Compile-time Rust crate registration is supported. Future dynamically loaded plugins use a versioned C ABI rather than unstable Rust trait-object ABI. ABI version negotiation, allocation ownership, callback lifetime, unloading and failure isolation require separate design before implementation. Do not treat arbitrary native plugins as sandboxed. Authoring-side extension points (custom property editors, canvas tools, validators, interpolators/easings, preview providers; in-process Rust registration initially; binary ABI deferred) are consolidated in `authoring-architecture-v1.md` §13 (S3.1E, D29).
 
 ## 11. Editor and persistence contracts
 
@@ -206,7 +209,7 @@ The UI designer discovers registered types, display names, categories, palette i
 
 Serialized UI documents and user layout profiles are distinct from HAP appearance resources. Persistent identity is name-based, not arena-handle-based. Workspace presets, user HUD layouts and default restoration must survive application restarts. The modern UI document encoding, versioning, property schema evolution and unknown-data roundtrip rules require a separate specification. This document does not assign a new file extension or HCF resource tag.
 
-AppearanceEdit consumes semantic schemas for editing and previews, supports multiple windows/dockable panels and uses shared runtime widgets. FontEdit and UIEdit detailed architecture remain separate design work.
+AppearanceEdit consumes semantic schemas for editing and previews, supports multiple windows/dockable panels and uses shared runtime widgets. The shared authoring architecture for all three editors (capability-based adapters, transactional history, identity/selection, properties, clipboard, bitmaps, animation, preview, validation/saving/recovery, workspaces, extension points, tools) is consolidated in `authoring-architecture-v1.md` (S3.1E); per-editor detailed design follows that document, and the public HUI document API design is the next separate task.
 
 ## 12. Accessibility and internationalization
 
@@ -228,6 +231,7 @@ The following acceptance scenarios translate the architectural requirements into
 | Docking | Split/tab/float/auto-hide; cross-window reparent; persistent layout restoration |
 | Layout | All manager families; wrapped text; visibility states; incremental invalidation |
 | HUD editing | Unlock/move/resize/relock; permissions; undo; profile restore independent of theme |
+| Preview | Multiple contexts per process; isolated thread-affine preview contexts; shared immutable resources; incremental updates; design/interaction modes; offscreen rendering |
 | Input | Capture/target/bubble; cancellation; pointer capture; keyboard/gamepad; host consumption |
 | Widgets | Tri-state checkbox; classic paired arrows; all visibility/placement policies |
 | Data | Large virtualized model; shared views; custom delegates |
@@ -241,6 +245,6 @@ Headless tests do not establish native backend correctness. Cross-compilation do
 
 ## 14. Deferred decisions and implementation gates
 
-Before freezing public APIs, prototype arena access, heterogeneous storage, typed properties/signals, reentrancy, thread ownership, cross-surface reparenting, layout constraints, text processing and renderer capabilities. Resolve persistent name scopes, exact widget behavior and legacy KLBL/TXTS mapping. Specify serialized UI documents and plugin ABI separately. Reconcile HAP transition/override requirements with the committed format specification before adding binary fields. Establish editor designs and revise S3 milestones before assigning implementation work.
+Before freezing public APIs, prototype arena access, heterogeneous storage, typed properties/signals, reentrancy, thread ownership, cross-surface reparenting, layout constraints, text processing and renderer capabilities. Resolve persistent name scopes, exact widget behavior and legacy KLBL/TXTS mapping. The serialized UI documents are specified by HUI v1 (encoding draft); the plugin ABI remains to be specified separately. Reconcile HAP transition/override requirements with the committed format specification before adding binary fields. The editor architecture is consolidated in `authoring-architecture-v1.md` (S3.1E); the public HUI document API design and the S3 milestone revision remain open before assigning implementation work.
 
 No dependency selection, implementation milestone order, ABI, binary encoding, repository mutation or license change is authorized by this specification alone. Any material deviation from approved requirements must be reported and submitted for owner approval rather than silently substituted.

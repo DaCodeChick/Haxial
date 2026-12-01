@@ -1,7 +1,7 @@
 # Haxial UI Document Format — Version 1
 
 **Milestone:** S3.1D — Modern serialized UI architecture  
-**Status:** Approved architectural decisions consolidated; encoding proposals for owner review  
+**Status:** Approved architectural decisions consolidated; encoding proposals for owner review (reconciled with the S3.1E authoring consolidation, 2026-11-30: compiler/migration tool names, animation layering, migration scope)  
 **Artifacts:** `.hui`, `.huic`, `.hul`  
 **Compiled resource magic:** `%HUI`
 
@@ -27,7 +27,7 @@ A single backend-independent model MUST represent authored interfaces, reusable 
 
 Both HUI encodings are first-class runtime inputs. Text-first implementation is permissible, but binary support is not an optional future architecture. File extensions are conventions; validated headers determine format. Text header spelling remains an encoding review item. HCF container rules apply unchanged to HUIC.
 
-`haxial-core` supplies foundational primitives. `haxial-resource` supplies generic HCF access. `haxial-ui` owns document semantics, text parsing, compiled access/encoding, validation and instantiation. `haxial-uiedit` consumes the public document API, not a competing editor-only model. Appearance/font editors share their respective resource models and reusable editing controls where practical. A standalone compiler CLI is approved; crate name and packaging remain open. No backend, editor or compatibility dependency may be required merely to parse a modern UI document.
+`haxial-core` supplies foundational primitives (including the `PropValue` document-value contract, S3.1E D17). `haxial-resource` supplies generic HCF access. `haxial-ui` owns document semantics, text parsing, compiled access/encoding, validation and instantiation; it also hosts the feature-gated authoring infrastructure modules `haxial_ui::edit`, `haxial_ui::animation` and `haxial_ui::clipboard` (S3.1E, `authoring-architecture-v1.md` §2). `haxial-uiedit` consumes the public document API, not a competing editor-only model. Appearance/font editors share their respective resource models and reusable editing controls where practical, through capability-based document adapters with no parallel editor models and no mandatory universal node hierarchy (S3.1E, `authoring-architecture-v1.md` §3). A standalone compiler CLI is approved; its official executable name is **`huic`** (S3.1E, D18); crate packaging details remain open. No backend, editor or compatibility dependency may be required merely to parse a modern UI document.
 
 Separate authored defaults, user layout overrides, application data/settings and transient state. A profile is not a copy of an interface; an interface is not a save game. Never serialize native handles, arena handles, GPU resources, focus, hover, pointer capture or in-progress interaction state as persistent identity.
 
@@ -123,13 +123,13 @@ Image origins MUST be explicit; never search disk, document, appearance and regi
 
 The first form uses the effective appearance; the second explicitly selects an appearance. Document resources are named declarations, external files resolve relative to the owning document under host policy, and registry resources are supplied by application/plugin code (including dynamic images). No unrestricted filesystem or network loading. Document resources may embed native bitmap data; compiled resources embed eligible file assets by default. Explicit registered dependencies remain external when requested. Direct file references and document resource declarations use the same resolver.
 
-Approved import formats: PNG (preferred), BMP, JPEG, static WebP, static GIF, TGA. TIFF deferred; SVG is a separate vector capability, not a bitmap format. Identify by contents, validate decoding and preserve indexed palettes/bit depths where possible. Convert to canonical Haxial representations; avoid unnecessary RGBA expansion. Decoder dependencies are not approved by format approval. Compiled-only runtimes need no external image decoder for native embedded payloads. Exact text embedding and binary resource record layouts remain open.
+Approved import formats: PNG (preferred), BMP, JPEG, static WebP, static GIF, TGA. TIFF deferred; SVG is a separate vector capability, not a bitmap format. DDS import/export is explicitly considered for game-development use, and GPU-native compressed texture preservation is evaluated separately: DDS must not be forced into the editable bitmap model and no new resource representation is authorized by this document (S3.1E, D23, `authoring-architecture-v1.md` §8.3). Identify by contents, validate decoding and preserve indexed palettes/bit depths where possible. Convert to canonical Haxial representations; avoid unnecessary RGBA expansion. Decoder dependencies are not approved by format approval. Compiled-only runtimes need no external image decoder for native embedded payloads. Exact text embedding and binary resource record layouts remain open.
 
 Appearance changes preserve widget identity, state and bindings; invalidate only affected measurement/layout/paint caches. Designer exposes property origin, reset-to-inherited, extraction into reusable HAP, bitmap import, palette editing, nine-slice configuration and state previews with shared editing components where practical.
 
 ## 10. Animation (decision 10 and amendments)
 
-Continuous and event-triggered animations are first-class, not limited to state transitions. HAP, HUI, reusable components, individual widgets and Rust-created animations share a single engine. No application timer or per-frame callback is required for declarative playback.
+Continuous and event-triggered animations are first-class, not limited to state transitions. HAP, HUI, reusable components, individual widgets and Rust-created animations share a single engine (runtime playback in `haxial_ui::animation`; generic algebra in `haxial_core::animation`; designer timeline controls in `haxial_ui::edit` — S3.1E, D24, `authoring-architecture-v1.md` §9). No application timer or per-frame callback is required for declarative playback.
 
 Tracks target schema-declared animatable typed properties: colors, opacity, position, scale, rotation, shadows, borders, gradients, brush offsets, bitmap selection, numeric values and layout dimensions. Custom schemas declare interpolation capabilities and invalidation effects. Visual transforms and layout-affecting transforms are distinct.
 
@@ -211,7 +211,7 @@ Responsive conditions use available logical container dimensions, not necessaril
 
 This captures the owner-described Hotline-style horizontal icon toolbar versus vertical icon-and-name toolbar. Exact condition grammar, priority, variant conflicts and hysteresis/evaluation policy remain open. Designer supports interactive resize, active-condition inspection and variant-specific editing.
 
-Docking uses one shared authored/profile tree model: splits with ratios, tab groups with ordered panels and active selection, floating and auto-hide groups, nested arrangements. Panels refer to persistent identities. Validate duplicate placements, cycles and missing panels. Runtime editing is layout-aware: absolute drag, grid cell reassignment, linear reordering, split resizing, docking and custom manager operations. Respect permissions, locks and composite units; use shared editing/undo/reset mechanisms. Preserve identity on reparenting.
+Docking uses one shared authored/profile tree model: splits with ratios, tab groups with ordered panels and active selection, floating and auto-hide groups, nested arrangements. Panels refer to persistent identities. Validate duplicate placements, cycles and missing panels. Runtime editing is layout-aware: absolute drag, grid cell reassignment, linear reordering, split resizing, docking and custom manager operations. Respect permissions, locks and composite units; use shared editing/undo/reset mechanisms (S3.1E: `haxial_core::history`, `haxial_core::edit`, `haxial_ui::edit` — `authoring-architecture-v1.md` §4; D20). Preserve identity on reparenting.
 
 ## 14. Actions and input (decision 14)
 
@@ -254,9 +254,9 @@ Conditional placeholder content may genuinely create/remove instances, unlike pr
 
 ## 16. Legacy conversion (decision 16, revised)
 
-Legacy migration is strictly one-way through separate tools depending on `haxial-compat` and the modern resource/document APIs. Modern runtimes and editors MUST NOT require compatibility code or legacy-specific serialization constructs. Applies to HAP, FNT and embedded UI resources. Converted output is ordinary modern data. Unresolved information belongs in conversion reports or optional sidecars, not HUI provenance blocks. No reverse export requirement.
+Legacy migration is strictly one-way through separate tools depending on `haxial-compat` and the modern resource/document APIs. Modern runtimes and editors MUST NOT require compatibility code or legacy-specific serialization constructs. Applies to HAP and FNT (S3.1E, D18/D30: the approved tool is `haxial-migrate`, covering HAP v1/v2 → HAP v3 and FNT v2 → FNT v3 with batch conversion and structured reports). Conversion of legacy embedded UI resources (%VUU/%MNU) is **deferred indefinitely** (S3.1E, D18); the S3.1D import mapping for them is a historical record only. Converted output is ordinary modern data. Unresolved information belongs in conversion reports or optional sidecars, not HUI provenance blocks. No reverse export requirement.
 
-Converters preserve understood geometry and appearance without automatically modernizing layouts. Use evidence-backed mappings only; unresolved KLBL/TXTS behavior, opaque command codes and unknown KNTR fields must not acquire invented semantics. Structural conversion is not behavioral parity. Existing reverse-engineering blockers remain open. Tool names, packaging and exact mapping tables are separate implementation work.
+Converters preserve understood geometry and appearance without automatically modernizing layouts. Use evidence-backed mappings only; unresolved KLBL/TXTS behavior, opaque command codes and unknown KNTR fields must not acquire invented semantics. Structural conversion is not behavioral parity. Existing reverse-engineering blockers remain open. Tool scope and executable names are approved (S3.1E, D18/D30: `haxial-migrate`, `huic`); packaging details and exact mapping tables remain implementation work.
 
 ## 17. Compiled resources and direct loading (decision 17 and amendment)
 
@@ -324,7 +324,7 @@ The following are acceptance requirements, not claims of implemented tests.
 | Windows/layout | Required vs preferred placement, ownership/modality, independent documents, native/embedded migration, dock roundtrip, unknown manager policy, adaptive toolbar identity and no oscillation |
 | Dynamic content | Stable keys, sorting/filtering, recycling cleanup, conditional lifecycle, empty/loading/error previews |
 | Reload | Failed replacement retains old interface; compatible state and profile preservation |
-| Compatibility | Modern dependency graph excludes compat; one-way converters report ambiguity without invented behavior |
+| Compatibility | Modern dependency graph excludes compat (direct and transitive, incl. optional features, build/dev/platform-specific deps, audited per S3.1E D31, `authoring-architecture-v1.md` §17); one-way converters report ambiguity without invented behavior |
 
 Use the existing Rust workspace policy (Rust 1.100+, edition 2024, resolver 3); no invented lower MSRV or license. Obtain approval for new direct dependencies under the standing dependency policy. Test debug/release, formatting, Clippy and rustdoc. Headless model tests precede backend integration. Do not claim Windows runtime verification from cross-compilation alone.
 
@@ -332,7 +332,7 @@ Use the existing Rust workspace policy (Rust 1.100+, edition 2024, resolver 3); 
 
 Before freezing v1 interoperability, specify formal HUI/HUL grammar and canonical serialization; exact binary record tables and section requirements; text representation of embedded assets and opaque binary records; type/reference/namespace encoding; schema migration contracts; binding and action dispatch ordering; adaptive condition priority and oscillation handling; animation composition, interpolation and clock semantics; resource resolution/packaging; localization message/catalog format; profile application and reload transactions; Rust API ownership and error contracts. These are not permission to reopen approved capabilities or silently reduce scope. Any proposed change to approved architecture requires owner review.
 
-Next design work: `haxial-uiedit`, `haxial-appearanceedit`, `haxial-fontedit`, then revised S3 implementation roadmap. No crates are scaffolded by this specification.
+Next design work: the public HUI document API (C10; demand-side requirements in `authoring-architecture-v1.md` §3, §5, §6, §10, §11), per-editor detailed design, then the revised S3 implementation roadmap (C11). No crates are scaffolded by this specification.
 
 ## Appendix A — Decision traceability
 

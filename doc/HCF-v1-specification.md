@@ -187,6 +187,8 @@ Uncompressed payloads can be borrowed directly; compressed payloads require owne
 
 FNT v3 and HAP v3 will each define their own required/optional sections, payload record layouts, string encoding, resource identifiers, cross-reference rules, section-version compatibility and semantic limits. Candidate FourCCs such as `META`, `FACE`, `STRK`, `CMAP`, `GLYP`, `COLR`, `IMAG`, `BRSH` and `STYL` are not assigned by HCF v1. No font or appearance semantics are implied by this container.
 
+In addition to FNT and HAP resource files, the HCF contract is used for the **versioned structured clipboard payload** approved in S3.1E (`haxial_ui::clipboard` — `authoring-architecture-v1.md` §7; D22). That payload follows HCF conventions (FourCC sections, little-endian, versioned sections, canonical ordering, deterministic serialization) and compatibility is additive and versioned. It is not a resource file type: it acquires no file extension, no resource magic, and no section identifiers with global meaning. Its exact container framing is an open encoding detail.
+
 ## 14. Conformance tests
 
 Before implementation sign-off, test golden byte fixtures for both resource magics, empty containers, zero-length sections, alignment boundaries, deterministic output, checksum test vectors, supported compression, unknown optional preservation, unknown required rejection, unsupported versions, duplicate FourCCs, noncanonical ordering, overlapping ranges, nonzero padding, truncated headers/directories/payloads, integer overflow, host-index conversion failure, mismatched decoded lengths, resource-budget exhaustion and corrupt compressed streams. Test legacy dispatch separately. Verify round trips and run debug/release tests, formatting, Clippy and rustdoc checks.
