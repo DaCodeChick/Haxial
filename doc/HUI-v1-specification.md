@@ -1,7 +1,7 @@
 # Haxial UI Document Format — Version 1
 
 **Milestone:** S3.1D — Modern serialized UI architecture  
-**Status:** Approved architectural decisions consolidated; encoding proposals for owner review (reconciled with the S3.1E authoring consolidation, 2026-11-30: compiler/migration tool names, animation layering, migration scope; S3.1E final ratification, 2026-11-30: diagnostic namespace pointers §8, DDS deferral §9)  
+**Status:** Approved architectural decisions consolidated; encoding proposals for owner review (reconciled with the S3.1E authoring consolidation, 2026-11-30: compiler/migration tool names, animation layering, migration scope; S3.1E final ratification, 2026-11-30: diagnostic namespace pointers §8, DDS-specific compressed texture deferral §9)  
 **Artifacts:** `.hui`, `.huic`, `.hul`  
 **Compiled resource magic:** `%HUI`
 

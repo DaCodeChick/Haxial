@@ -49,11 +49,11 @@ animation, or clipboard crates are introduced.
 | Module | Owner crate | Contents |
 |---|---|---|
 | `haxial_core::history` | `haxial-core` | Transaction history, undo/redo storage, budgets, saved-state tracking (§4) |
-| `haxial_core::edit` | `haxial-core` | Command/transaction machinery, selection and identity mechanics, property mechanics, save/file machinery, document-change contracts and session reconciliation (§12), extension traits (§3–§7, §11–§12) |
+| `haxial_core::edit` | `haxial-core` | Command/transaction machinery, selection and identity mechanics, property mechanics, **headless transaction-aware bitmap operations** (§8.2), save/file machinery, document-change contracts and session reconciliation (§12), extension traits (§3–§7, §11–§12) |
 | `haxial_core::animation` | `haxial-core` | Animation algebra: interpolation, easing, tweening, crossfades, sprite sequences, custom interpolators, deterministic clocks (§9) |
-| `haxial_core::image` | `haxial-core` | General-purpose bitmap representations and manipulation (palette operations, scaling, resampling, compositing, format conversion, quantization) and the foundational extensible image codec contracts (§8). **Independent of history and editing features; available without additional features** |
+| `haxial_core::image` | `haxial-core` | General-purpose **native bitmap operations** and representations (palette operations, pixel operations, scaling and resampling, compositing, format conversion, quantization) and the foundational extensible image codec contracts (§8). **Independent of history and editing features; available without additional features; contains no transaction state and no UI** |
 | `haxial-core` (foundational) | `haxial-core` | `PropValue` document-value contract and registered value types (§6); **structured diagnostic contracts and approved namespaces (§11.1)**. Available without additional features, independent of feature gates |
-| `haxial_ui::edit` | `haxial-ui` | Framework editing infrastructure: runtime layout editing (HUI §13), timeline controls, inspector support, **visual bitmap authoring controls** and **transaction-aware bitmap editing glue**, **visual preview tooling** (§10), transactional paste glue (§7) |
+| `haxial_ui::edit` | `haxial-ui` | Framework editing infrastructure: runtime layout editing (HUI §13), timeline controls, inspector support, **visual bitmap authoring controls** and their integration with the headless transaction-aware operations of `haxial_core::edit` (§8.2), **visual preview tooling** (§10), transactional paste glue (§7) |
 | `haxial_ui::animation` | `haxial-ui` | Runtime animation playback engine (single engine, HUI §10) |
 | `haxial_ui::clipboard` | `haxial-ui` | Clipboard contract, **portable structured HCF payload codec**, representation selection, reference remapping (§7). Native clipboard interaction is delegated to platform integrations |
 
@@ -137,10 +137,19 @@ operation-specific and staged validation access (§11); serialization including
 unknown-content access (§11); preview snapshot publication (§10); reference
 tables for asset management (§10, §14).
 
-**Promotion rule** [A]: a mechanism in `haxial-core` is generalized only when
-more than one consumer needs it; where an abstraction fails for one document
-type, the editor specializes inside its own crate — editors never depend on
-each other, so a specialized path cannot break another editor.
+**Promotion guideline** [A — corrected 2026-12-02 per owner review]:
+shared-infrastructure placement in `haxial-core` is determined by **logical
+ownership, domain independence, API coherence, and demonstrated or
+reasonably anticipated reuse** — multiple existing consumers are **not** a
+mandatory prerequisite. Where an abstraction fails for one document type,
+the editor specializes inside its own crate — editors never depend on each
+other, so a specialized path cannot break another editor.
+
+*(Correction record: the consolidated text made more than one consumer a
+mandatory requirement before generalizing a mechanism. That stronger
+requirement was not approved by the owner; it is withdrawn and replaced by
+the guideline above. Editor independence and domain-specific specialization
+are unchanged.)*
 
 ## 4. History and transactions (E4, E19)
 
@@ -749,7 +758,7 @@ Legend: **O** owns/implements · **C** consumes/configures · — not involved.
 | Document adapters (§3) | C (traits) | C (HUI public API) | **O** | **O** | **O** | C (models) | — |
 | Clipboard (§7) | — | **O** (`clipboard`) | C | C | C | — | — |
 | Native clipboard (backends) | — | C (contract) | — | — | — | — | — (win32 implements first) |
-| Bitmap model / pixel ops (§8) | **O** (`image` reps/ops/codecs; `edit` transaction-aware) | **O** (`ui::edit` visual controls) | C (document images) | **O** (parts, nine-slice, variants) | **O** (glyphs) | C (import) | C (asset prep) |
+| Bitmap model / pixel ops (§8) | **O** (`image`: native bitmap ops + codec contracts; `edit`: headless transaction-aware bitmap ops) | **O** (`ui::edit`: visual controls + integration) | C (document images) | **O** (parts, nine-slice, variants) | **O** (glyphs) | C (import) | C (asset prep) |
 | Image codecs (§8.3) | **O** (foundational contract in `image`; external impls optional) | C | C | C | C | C | C |
 | Animation (§9) | **O** (algebra) | **O** (playback) / **O** (timeline controls, `edit`) | C | C (track values) | C | — | C (encode ANIM) |
 | Preview (§10) | C | **O** (host tooling, `edit`; multi-context base) | **O** (doc previews) | **O** (state matrix, DPI) | **O** (text/glyph/scale) | — | — |
@@ -798,7 +807,7 @@ Legend: **O** owns/implements · **C** consumes/configures · — not involved.
 | C2 | Mitigated by feature-gated modules in `haxial-core`/`haxial-ui` (edit machinery does not inflate default builds) | §2, §22.4; D17 |
 | C3 | Applied: approved architecture (this document, D17–D35) is distinguished from unfinished encoding details (HUI §19, HCF §15, HAP/FNT review checklists); no approved decision is described as awaiting approval | §1, §22.2; all updated doc status lines |
 | C4 | Resolved by E17: headless-first development; wgpu local graphical path; Win32 reference; environment requirements confirmed at milestone kickoff, not worked around | §18; D32 |
-| C5 | Resolved by capability-based adapters (§3.2 promotion rule) and content-agnostic machinery | §3, §22.4 |
+| C5 | Resolved by capability-based adapters (§3.2 promotion guideline) and content-agnostic machinery | §3, §22.4 |
 | C6 | Format-specific adapters own unknown-content preservation and safe serialization; mechanism stores opaque entries only | §11 |
 | C7 | Embedded-resource child sessions: independent child histories; atomic application through parent transactions; standalone extraction/replacement; crash recovery; embedding strictly optional; external/system/built-in references first-class; no executable-to-executable dependencies | §14 |
 | C8 | Additive, versioned clipboard compatibility using HCF contracts | §7.3 |
@@ -812,7 +821,7 @@ Legend: **O** owns/implements · **C** consumes/configures · — not involved.
 | Item | Ratified content | Spec section | rust-workspace |
 |---|---|---|---|
 | Document reconciliation | Multiple independent UiContexts per process; RGB8/RGBA8 = RGB24/RGBA32 storage terminology (wire tags unchanged); `haxial-resource` in the planned crate map; %VUU/%MNU UI-resource conversion deferred indefinitely; base preview capabilities independent of authoring features, visual preview tooling under `haxial_ui::edit`; portable structured clipboard codec in `haxial_ui::clipboard`, native clipboard interaction delegated to platform integrations | §7.1, §8.1, §10.1, §10.2; HAP §5; HUI §16; rust-workspace map | D18, D22, D25 (updated) |
-| Image operations and codecs | `haxial_core::image` owns general bitmap representations and manipulation (palette, scaling, resampling, compositing, conversion, quantization); independent of history/editing; available without features; foundational codec contracts in `haxial_core::image`; external codec implementations optional and independently selectable; transaction-aware editing in `haxial_core::edit`; visual bitmap controls in `haxial_ui::edit`; DDS deferred | §8.2, §8.3 | D23 (updated) |
+| Image operations and codecs | `haxial_core::image` owns general native bitmap operations and representations (palette, scaling, resampling, compositing, conversion, quantization); independent of history/editing; available without features; foundational codec contracts in `haxial_core::image`; external codec implementations optional and independently selectable; headless transaction-aware bitmap operations in `haxial_core::edit`; visual bitmap controls and their integration in `haxial_ui::edit`; TGA and DDS import/export remain approved design considerations (no dependency approved); DDS-specific compressed texture representations deferred pending separate design | §8.2, §8.3 | D23 (updated) |
 | Feature gates | Ratified names/defaults/implications: core `history`/`edit`/`animation` off, `image` ungated; ui `clipboard` on, `animation` on, `edit` off; `edit` does not imply `clipboard`/`animation`; additive and unification-compatible; no silent loss of serialized content | §2.2 | D17 (updated) |
 | Diagnostic conventions | Foundational contract in `haxial-core` (ungated); approved namespaces CORE/HCF/HAP/FNT/HUI/HUL/UI/EDIT/IMG/ANIM/COMPAT/MIGRATE/HUIC; extensible; stable machine-readable IDs; complement (not replace) Result | §11.1 | D33 (new) |
 | Architectural dependency auditing | All approved crate + module boundaries (not merely compat); five methods (metadata, manifest, feature-matrix, target-specific, independent builds); crate-level vs module-level distinction; report offending chains + features/targets; consistent local+CI; impl deferred; no new deps | §17 | D34 (new); D31 (compat instance) |
@@ -866,7 +875,8 @@ final ratification resolved every one; they are now [A].
   non-editing default build small; framework compile time is on the editors'
   critical path (accepted).
 - **Adapter generality** (C5): three very different models stress one
-  machinery; mitigated by the promotion rule and per-editor specialization.
+  machinery; mitigated by the promotion guideline and per-editor
+  specialization.
 - **Per-format preservation correctness** (C6): HUI spans, HAP DATA-prefix
   rules, FNT stable IDs, HCF opaque sections must each be implemented and
   conformance-tested correctly (HUI §18 Preservation row).
@@ -960,7 +970,9 @@ architecture.**
 **Remaining open (not contradictions; tracked in §22.2):** exact diagnostic
 identifiers/type signatures, exact dependency-audit implementation,
 clipboard structured-payload container framing, image codec dependencies,
-DDS-specific compressed textures, automatic document merging, the public HUI
+DDS-specific compressed texture representations (TGA/DDS import/export remain
+approved design considerations; no DDS implementation or dependency is
+authorized), automatic document merging, the public HUI
 document API design, and the S3 milestone roadmap revision — all deferred per
 §22.2. **Provisional (not resolved; re-evaluate after prototypes):** the
 editor workspace architecture (E13/D28, §15).

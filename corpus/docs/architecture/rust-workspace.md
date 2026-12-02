@@ -472,11 +472,13 @@ recommendation is superseded and not adopted).
   saved-state tracking.
 - `haxial_core::edit`: command/transaction machinery, selection and identity
   mechanics, property mechanics, save/file machinery, document-change
-  contracts and session reconciliation, extension traits.
-- `haxial_core::image`: general-purpose bitmap representations and
-  manipulation and the foundational extensible image codec contracts
+  contracts and session reconciliation, **headless transaction-aware bitmap
+  operations** (D23), extension traits.
+- `haxial_core::image`: general-purpose **native bitmap operations** and
+  representations and the foundational extensible image codec contracts
   (independent of history/editing features; available without additional
-  features — ratified 2026-11-30, D23).
+  features; contains no transaction state and no UI — ratified 2026-11-30,
+  D23).
 - `haxial_ui::edit`: framework editing infrastructure (runtime layout/HUD
   editing per modern architecture §6.2, timeline controls, inspector
   support, preview host tooling, transactional paste glue).
